@@ -357,11 +357,11 @@ no-permission states, exact copy, keyboard/focus order and 375px card layouts. N
 - Backend fix round 4: creating an app (also how a developer subscribes to a self-service product) now writes a `key.create` entry for the key it issues, besides `app.create`, labelled `key …<keyHint> · app <name> · team <name>` from the response's `credential.id`. Request- and admin-origin apps issue no key at creation; their key comes from `POST …/credentials`, already audited. QA's audit test now asserts exactly one `key.create` for the created app; server lint, typecheck and all 431 tests pass.
 
 ## Test report  _(qa-tester)_
-Commit tested: `07e670a` · Portal: `http://localhost:3010` (worktree stack `portal-015-portal-governance-5bad` left up)
+Commit tested: `136ba28` (plus this round's new e2e test) · Portal: `http://localhost:3010` (worktree stack `portal-015-portal-governance-5bad` left up)
 
 | Criterion | Test file | Result |
 | --- | --- | --- |
-| 1 Staff roles, next-request effect, list, last-admin 409 (incl. concurrent) | `apps/server/src/governance-qa.test.ts` (AC 1), `apps/portal/e2e/governance.test.ts` (AC 1–3), `apps/portal/e2e/account-security.test.ts` (007 M2 admin navigation) | pass |
+| 1 Staff roles, next-request effect, list, last-admin 409 (incl. concurrent); Staff dialogs keyboard (focus in, Tab trapped, Escape, focus returns) | `apps/server/src/governance-qa.test.ts` (AC 1), `apps/portal/e2e/governance.test.ts` (AC 1–3, AC 1 Staff dialogs keyboard), `apps/portal/components/admin-staff.test.tsx` | pass |
 | 2 Product owner: A saved, B and admin areas 403, nothing changed | `apps/server/src/governance-qa.test.ts` (AC 2), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
 | 3 Viewer reads; every admin write route 403 | `apps/server/src/governance-qa.test.ts` (AC 3), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass (viewer can still read the sign-up queue: minor, `it.fails` pins it) |
 | 4 Pending sign-up, waiting page, app/team/key/request/invite 403, existing accounts unaffected | `apps/server/src/governance-qa.test.ts` (AC 4–5), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
@@ -369,17 +369,15 @@ Commit tested: `07e670a` · Portal: `http://localhost:3010` (worktree stack `por
 | 6 Required Company / Use case, values in queue | `apps/server/src/governance-qa.test.ts` (AC 6 and 8), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
 | 7 Private portal: redirect, 401 on catalog/page/search/spec/llms.txt, auth pages reachable | `apps/server/src/governance-qa.test.ts` (AC 7), `apps/portal/e2e/governance.test.ts` (AC 7) | pass |
 | 8 Allowed domains, letter case, subdomain, email change | `apps/server/src/governance-qa.test.ts` (AC 6 and 8), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
-| 9 One entry per action, actor/target/result, key named by app/team/hint, no secret | `apps/server/src/governance-qa.test.ts` (AC 9–10) | pass |
+| 9 One entry per action (incl. exactly one `key.create` for the key issued with a new app), key named by app/team/hint, no secret | `apps/server/src/governance-qa.test.ts` (AC 9–10) | pass |
 | 10 Filters + CSV parity, Export CSV downloads, PO/viewer 403 | `apps/server/src/governance-qa.test.ts` (AC 9–10), `apps/portal/e2e/governance.test.ts` (AC 9–10, AC 10 Export CSV) | pass |
 
-Full pass on `07e670a`: lint ✓, typecheck ✓, `pnpm test` ✓ (server 431, portal 493, all 14 tasks green; the portal count
-was already 493 at fix round 1, no unit test file changed since `c9fdc51`, so none was dropped), quickstart
-`worktree-compose up -d --build --wait` healthy (portal 200). `pnpm test:e2e` (worktree env, 137 tests) ran in two parts
-because the first hit the runner's 10-minute limit after test 99; the 5 unfinished files ran as part two.
-All spec 015 e2e (AC 1–3, 4–6/8, 7, 9–10, Export CSV), 024 AC 1–10, 007 M2 (1280/390px), 019 AC1, 011 and
-JSO-176/177/184 pass. Failing, not attributed to 015 (same on main or environment): JSO-219 sign-in as admin lands on
-`/admin/apps` (main's `dashboard/layout.tsx` already sends admins there), 012 AC1-4 and 023 AC1–9 (`admin-not-developer`,
-"Needs a plan" row), JSO-189 outage and recovery, setup-gateways JSO-399/405/406, reference-snippets Node.js POST.
+Full pass: lint ✓, typecheck ✓, `pnpm test` ✓ (server 431, portal 496, db 15, sdk 17, adapter-kong 77, theme 13; 14/14 tasks),
+quickstart `worktree-compose up -d --build --wait` healthy. `pnpm test:e2e` (worktree env, 141 tests): 130 passed, 2 skipped,
+11 failed. Every spec 015 e2e (6 tests), 024, 007 M2 (1280/390px) and 019 AC1 pass. The 11 failures are the ones
+already seen on main or in the environment: admin sign-in lands on `/admin/apps` from main's `dashboard/layout.tsx`
+(JSO-219, JSO-176/177/184), 012 AC1-4 and 023 AC1–9 (`admin-not-developer`), JSO-189 outage ×2, setup-gateways
+JSO-399/405/406, reference-snippets Node.js POST, and the sample-seed restart test.
 
 Long notes go in `docs/specs/log/015.md`, not here.
 
@@ -391,8 +389,8 @@ Long notes go in `docs/specs/log/015.md`, not here.
 - [ ] Minor: viewers can read `GET /v1/admin/registrations` (contract says Portal admin), exposing sign-up emails, company and use case
 - [ ] Minor: `POST /v1/admin/gateways/test` is audited as `gateway.create` though nothing changed (`it.fails` in `governance-qa.test.ts`)
 - [ ] Minor: tracing settings changes (`/v1/admin/tracing`) write no audit entry; the audit matcher looks for `/settings/tracing`
-- [ ] Audit log has no key.create entry for the key issued when an app is created or a product subscribed (major)
-- [ ] Staff dialogs do not take focus or close on Escape; keyboard users can open two dialogs (major)
+- [x] Audit log has no key.create entry for the key issued when an app is created or a product subscribed (major): verified fixed at `136ba28`
+- [x] Staff dialogs do not take focus or close on Escape; keyboard users can open two dialogs (major): verified fixed at `136ba28` (new keyboard e2e)
 - [ ] Minor: private portal on, anonymous `/llms.txt` shows the body `[object Object]` (401) instead of a sign-in redirect or a plain message; nothing leaks
 - [ ] Minor: audit targets for sign-up approve/reject show the account's UUID, not its email, and registration settings entries show `/api/v1/admin/settings/registration`
 - [ ] Minor: viewer's Admin overview says "Review requests for products you own." though a viewer owns none and cannot review
@@ -450,9 +448,11 @@ return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
   - parent: JSO-243
   - priority: high
   - create when the Linear limit allows
+  - verified fixed at `136ba28`; do not create
   - body: Steps: 1) Sign in as a developer (uat-dev1@example.com). 2) My apps → Create app → enter "UAT audit app", tick Sample HTTP API → Create app and get key. A key (…4LjY) is shown. 3) Sign in as admin@example.com → Admin → Audit log → Action: key.create. Expected (AC 9): one key.create entry for the issued key, target "key …4LjY · app UAT audit app · team Personal". Actual: "No entries match these filters". Only app.create (target "UAT audit app") is logged. A later key from the app's separate Create key action is logged as key.create, so only the first key, issued with the app (and on Subscribe to a product, e.g. QA's "Payments subscription"), is missing. An auditor cannot find when the first key of most apps was issued. Screen: 1280x900 desktop, http://localhost:3010, commit 91f9d82.
 - **Bug** — Bug: Staff dialogs do not take focus or close on Escape; keyboard users can open two dialogs (major)
   - parent: JSO-243
   - priority: high
   - create when the Linear limit allows
+  - verified fixed at `136ba28`; do not create
   - body: Steps (keyboard only): 1) Sign in as admin@example.com, open Admin → Staff at 1280x900. 2) Tab to "Change role" on a staff row and press Enter. 3) Press Escape. 4) Press Tab. Expected (design 015, Staff keyboard/focus order): focus moves into the dialog, Tab stays inside it, Escape closes it and returns focus to the trigger. Actual: the Change role dialog opens but focus stays on the trigger behind the overlay; Escape does nothing; Tab moves on to the page's Remove button behind the overlay, and Enter there opens a second (Remove) dialog on top, so two dialogs are open. Add staff member does focus Email, but Escape does not close it and Tab leaves the dialog after its last button. The same Escape test on the account menu closes it, so the keypress reaches the page. Screen: 1280x900 desktop, http://localhost:3010, commit 91f9d82. Image: staff-dialog-keyboard-fail.png (Change role open, focus ring on the Remove button behind it).

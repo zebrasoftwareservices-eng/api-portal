@@ -114,6 +114,53 @@ test('015 AC 1–3: admin assigns a product owner and a viewer, and each sees on
   }
 });
 
+test('015 AC 1: Staff dialogs take focus, trap Tab, close on Escape and return focus (keyboard)', async ({
+  page,
+  context,
+}) => {
+  await signInAdmin(context.request);
+  await page.goto('/admin/staff');
+  await expect(page.getByRole('heading', { name: 'Staff', level: 1 })).toBeVisible();
+
+  // Change role: focus moves in, Tab stays inside, no second dialog, Escape returns focus.
+  const change = page.getByRole('button', { name: `Change role for ${adminEmail}` });
+  await change.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: `Change role for ${adminEmail}` });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Role')).toBeFocused();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(change).toBeFocused();
+
+  // Add staff member: focus on Email, Escape closes.
+  const add = page.getByRole('button', { name: 'Add staff member' }).first();
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const addDialog = page.getByRole('dialog', { name: 'Add staff member' });
+  await expect(addDialog.getByLabel('Email')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(addDialog).toBeHidden();
+  await expect(add).toBeFocused();
+
+  // Remove: confirmation opens on Cancel, Escape closes and changes nothing.
+  const remove = page.getByRole('button', { name: `Remove ${adminEmail} from staff` });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(remove).toBeFocused();
+  await expect(page.getByRole('row').filter({ hasText: adminEmail })).toBeVisible();
+});
+
 test('015 AC 4–6, 8: sign-up with required fields waits for approval, then enters the developer area', async ({
   page,
   context,
