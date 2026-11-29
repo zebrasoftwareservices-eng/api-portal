@@ -7,6 +7,7 @@ import { currentUser } from '../../lib/server';
 import { redirect } from 'next/navigation';
 export default async function Layout({ children }: { children: ReactNode }) {
   const session = await currentUser();
+  if (session.state === 'signed-in' && session.user.role === 'admin') redirect('/admin/apps');
   if (session.state === 'signed-in' && session.user.role !== 'developer') redirect('/admin');
   let initial;
   try {

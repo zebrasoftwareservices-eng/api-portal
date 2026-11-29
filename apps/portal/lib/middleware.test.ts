@@ -125,6 +125,15 @@ describe('protected portal routes', () => {
     },
   );
 
+  it.each(['/admin/insights', '/admin/tracing'])(
+    'lets a developer reach %s for its in-page no-access state',
+    async (path) => {
+      getSession.mockResolvedValue({ data: { user: { role: 'developer' } } });
+      const response = await middleware(new NextRequest(`https://portal.example${path}`));
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    },
+  );
+
   it.each(['product-owner', 'viewer'])(
     'allows %s staff into the admin shell',
     async (role) => {

@@ -198,7 +198,7 @@ export function AuthForm({
               if (!next && !signup) {
                 // Better Auth's sign-in response omits the portal role.
                 const { data: user } = await api.GET('/v1/me');
-                if (user?.role && user.role !== 'developer') {
+                if (user?.role === 'product-owner' || user?.role === 'viewer') {
                   destination = '/admin';
                 }
                 if (user?.role === 'admin') {

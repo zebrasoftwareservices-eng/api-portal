@@ -240,10 +240,7 @@ test('015 AC 9–10: audit log filters in the URL match the CSV export endpoint'
   expectCsv(await csv.text(), today, visible);
 });
 
-// Bug (spec 015 Bugs): the Export CSV button parses the text/csv response as JSON and
-// always shows "Couldn't export the audit log. Try again." Remove test.fail once fixed.
 test('015 AC 10: Export CSV button downloads exactly the filtered entries', async ({ page, context }) => {
-  test.fail();
   test.setTimeout(20_000);
   const { today, visible } = await filteredAuditLog(page, context.request);
   const download = page.waitForEvent('download', { timeout: 5_000 });

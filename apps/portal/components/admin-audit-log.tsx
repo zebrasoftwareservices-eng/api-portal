@@ -64,11 +64,11 @@ function AuditLog() {
   async function exportCsv() {
     setExporting(true);
     try {
-      const result = await api.GET('/v1/admin/audit-log.csv', { params: { query } });
+      const result = await api.GET('/v1/admin/audit-log.csv', { params: { query }, parseAs: 'text' });
       if (result.error) throw result.error;
-      const blob = new Blob([result.data], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob([String(result.data ?? '')], { type: 'text/csv;charset=utf-8' });
       const href = URL.createObjectURL(blob); const link = document.createElement('a');
-      link.href = href; link.download = 'audit-log.csv'; link.click(); URL.revokeObjectURL(href);
+      link.href = href; link.download = 'audit-log.csv'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(href), 0);
     } catch { toast.error("Couldn't export the audit log. Try again."); }
     finally { setExporting(false); }
   }

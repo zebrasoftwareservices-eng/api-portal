@@ -65,7 +65,9 @@ export async function middleware(request: NextRequest) {
     }
     const role = 'role' in data.user ? data.user.role : 'developer';
     const staff = role === 'admin' || role === 'product-owner' || role === 'viewer';
-    if ((path.startsWith('/admin') && !staff) || (path === '/setup/gateway' && role !== 'admin'))
+    // Developers keep the in-page no-access state on Insights and Tracing (specs 011, 026).
+    const developerAllowed = path === '/admin/insights' || path === '/admin/tracing';
+    if ((path.startsWith('/admin') && !staff && !developerAllowed) || (path === '/setup/gateway' && role !== 'admin'))
       return NextResponse.rewrite(new URL('/not-found', request.url), {
         status: 404,
       });
