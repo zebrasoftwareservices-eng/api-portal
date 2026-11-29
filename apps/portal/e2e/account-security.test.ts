@@ -939,38 +939,65 @@ for (const width of [1280, 390]) {
       ).status(),
     ).toBe(200);
     // Spec 024 replaced the "Admin section" tabs with the admin sidebar (a drawer
-    // below 768px); spec 015 renamed Requests to Access requests.
-    const sections = [
-      ['/admin/apis', 'APIs'],
+    // below 768px): top-level APIs is the public catalog (/apis) and the Admin
+    // group is expanded only on its own pages. Spec 015 added Overview, renamed
+    // Requests to Access requests and added the governance pages to the group.
+    const primary = [
+      ['/admin', 'Overview'],
+      ['/apis', 'APIs'],
       ['/admin/products', 'Products'],
+      ['/admin/apps', 'Apps'],
       ['/admin/requests', 'Access requests'],
       ['/admin/insights', 'Insights'],
       ['/admin/tracing', 'Tracing'],
+    ] as const;
+    const group = [
+      ['/admin/apis', 'APIs'],
       ['/admin/gateways', 'Gateways'],
       ['/admin/settings/mail', 'Mail'],
       ['/admin/settings/accounts', 'Accounts'],
       ['/admin/theme', 'Theme'],
+      ['/admin/pages', 'Pages'],
+      ['/admin/navigation', 'Navigation'],
+      ['/admin/settings/registration', 'Registration'],
+      ['/admin/staff', 'Staff'],
+      ['/admin/sign-ups', 'Sign-ups'],
+      ['/admin/audit-log', 'Audit log'],
     ] as const;
+    const sections = [...primary, ...group];
+    const inGroup = (href: string) => group.some(([path]) => path === href);
     for (const [index, [path, label]] of sections.entries()) {
       await page.goto(path);
+      const expanded = inGroup(path);
+      let nav = page.getByRole('navigation', { name: 'Admin', exact: true });
       if (width === 390) {
-        await expect(
-          page.getByRole('navigation', { name: 'Admin', exact: true }),
-        ).toBeHidden();
+        await expect(nav).toBeHidden();
         await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-        const drawer = page.getByRole('dialog', { name: 'Admin menu' });
-        const nav = drawer.getByRole('navigation', { name: 'Admin', exact: true });
-        await expect(nav.locator('[aria-current="page"]')).toHaveText(label);
-        // Exercise the drawer rather than just checking its rendered links.
-        const next = sections[(index + 1) % sections.length]!;
-        await nav.locator(`a[href="${next[0]}"]`).click();
-        await expect(page).toHaveURL(new RegExp(`${next[0]}$`));
-      } else {
-        const nav = page.getByRole('navigation', { name: 'Admin', exact: true });
-        await expect(nav).toBeVisible();
-        await expect(nav.locator('[aria-current="page"]')).toHaveText(label);
-        for (const [href] of sections)
-          await expect(nav.locator(`a[href="${href}"]`)).toHaveCount(1);
+        nav = page
+          .getByRole('dialog', { name: 'Admin menu' })
+          .getByRole('navigation', { name: 'Admin', exact: true });
+      }
+      await expect(nav).toBeVisible();
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+      await expect(nav.locator('[aria-current="page"]')).toHaveText(label);
+      await expect(nav.locator(`a[href="${path}"]`)).toHaveAttribute('aria-current', 'page');
+      for (const [href] of primary)
+        await expect(nav.locator(`a[href="${href}"]`)).toHaveCount(1);
+      for (const [href] of group)
+        await expect(nav.locator(`a[href="${href}"]`)).toHaveCount(expanded ? 1 : 0);
+      const button = nav.getByRole('button', { name: 'Admin', exact: true });
+      await expect(button).toHaveAttribute('aria-expanded', String(expanded));
+      if (width === 390) {
+        // Exercise the drawer rather than just checking its rendered links: follow
+        // the next section, or press Admin when the group is still collapsed.
+        const [next] = sections[(index + 1) % sections.length]!;
+        if (inGroup(next) && !expanded) {
+          await button.click();
+          await expect(page).toHaveURL(/\/admin\/gateways$/);
+        } else {
+          await nav.locator(`a[href="${next}"]`).click();
+          await expect(page).toHaveURL(new RegExp(`${next.replace(/\//g, '\\/')}$`));
+        }
       }
     }
   });

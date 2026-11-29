@@ -68,39 +68,20 @@ test('019 AC1: visitor, developer and admin navigation, current page and My apps
     name: 'Main navigation',
     exact: true,
   });
-  for (const role of ['visitor', 'developer', 'admin']) {
+  for (const role of ['visitor', 'developer']) {
     if (role === 'developer') await register(context);
-    if (role === 'admin') {
-      await context.clearCookies();
-      expect(
-        (
-          await context.request.post('/api/auth/sign-in/email', {
-            data: { email: 'admin@example.com', password: 'change-me-now' },
-          })
-        ).status(),
-      ).toBe(200);
-    }
     for (const path of [
       '/',
       '/apis/sample',
       ...(role !== 'visitor' ? ['/dashboard', '/dashboard/apps/new'] : []),
-      ...(role === 'admin' ? ['/admin/apis'] : []),
     ]) {
       await page.goto(path);
       await expect(nav.getByRole('link')).toHaveText(
-        role === 'visitor'
-          ? ['APIs', 'Sign in', 'Sign up']
-          : role === 'developer'
-            ? ['APIs', 'My apps']
-            : ['APIs', 'My apps', 'Admin'],
+        role === 'visitor' ? ['APIs', 'Sign in', 'Sign up'] : ['APIs', 'My apps'],
       );
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
       await expect(nav.locator('[aria-current="page"]')).toHaveText(
-        path.startsWith('/dashboard')
-          ? 'My apps'
-          : path.startsWith('/admin')
-            ? 'Admin'
-            : 'APIs',
+        path.startsWith('/dashboard') ? 'My apps' : 'APIs',
       );
       await expect(page.getByRole('banner')).not.toContainText('Dashboard');
       if (path === '/dashboard') {
@@ -113,6 +94,36 @@ test('019 AC1: visitor, developer and admin navigation, current page and My apps
         await expect(page.locator('#main')).not.toContainText('Your apps');
     }
   }
+  // Spec 024: an admin session uses the admin shell everywhere. The top bar has
+  // no My apps or Admin links (no Main navigation); the Admin sidebar marks the
+  // current section, and an admin's /dashboard lands on Admin → Apps.
+  await context.clearCookies();
+  expect(
+    (
+      await context.request.post('/api/auth/sign-in/email', {
+        data: { email: 'admin@example.com', password: 'change-me-now' },
+      })
+    ).status(),
+  ).toBe(200);
+  const sidebar = page.getByRole('navigation', { name: 'Admin', exact: true });
+  for (const [path, url, current] of [
+    ['/', /\/$/, null],
+    ['/apis/sample', /\/apis\/sample$/, 'APIs'],
+    ['/dashboard', /\/admin\/apps$/, 'Apps'],
+    ['/admin/apis', /\/admin\/apis$/, 'APIs'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page).toHaveURL(url);
+    await expect(nav).toHaveCount(0);
+    await expect(sidebar).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'My apps', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('banner')).not.toContainText('Dashboard');
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(current ? 1 : 0);
+    if (current) await expect(sidebar.locator('[aria-current="page"]')).toHaveText(current);
+  }
+  await expect(
+    sidebar.locator('a[href="/admin/apis"]'),
+  ).toHaveAttribute('aria-current', 'page');
 });
 
 test('019 AC2: keyboard menu traps focus and returns it after Close and Escape', async ({
