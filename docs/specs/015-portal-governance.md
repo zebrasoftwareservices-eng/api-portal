@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: testing   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -322,12 +322,14 @@ Milestone B — registration and private portal
 - [x] [frontend] Sign-up form fields and errors (missing field, "Sign-up is limited to approved email domains"); `/pending` waiting page; declined message on sign-in
 - [x] [frontend] Private portal: middleware redirects anonymous visitors to sign-in (keeping sign-in, sign-up, verify, reset, setup reachable); server-side catalog/page/search fetches forward cookies with `cache: 'no-store'`
 QA
-- [ ] [qa] Integration: role matrix — viewer gets 403 on every admin write and sees every read; product owner on A vs B (criteria 1–3); last-admin 409 including concurrent demotions
-- [ ] [qa] Integration: approval on/off, pending guard on app/team/key/access-request/invitation endpoints, approve (email queued with SMTP), reject (sign-in refused, sessions gone), pre-existing accounts unaffected (criteria 4–5)
-- [ ] [qa] Integration: required sign-up fields and allowed domains incl. letter case, subdomain and email change (criteria 6, 8); private portal returns 401 on every catalog, page, search, spec, reference and `llms.txt` endpoint anonymously (criterion 7)
-- [ ] [qa] Integration: each audited action writes exactly one entry with the right actor, target and result; filter + CSV return the same rows and columns; no entry contains the issued key, gateway token or SMTP password; product owner and viewer get 403 on audit log and CSV (criteria 9–10)
-- [ ] [qa] Playwright e2e: admin assigns product owner and viewer and each sees the right controls; approval flow from sign-up to waiting page to approved developer area; private portal redirect; audit log filter and Export CSV; quickstart still works with all settings off
-
+- [x] [qa] Integration: role matrix — viewer gets 403 on every admin write and sees every read; product owner on A vs B (criteria 1–3); last-admin 409 including concurrent demotions
+- [x] [qa] Integration: approval on/off, pending guard on app/team/key/access-request/invitation endpoints, approve (email queued with SMTP), reject (sign-in refused, sessions gone), pre-existing accounts unaffected (criteria 4–5)
+- [x] [qa] Integration: required sign-up fields and allowed domains incl. letter case, subdomain and email change (criteria 6, 8); private portal returns 401 on every catalog, page, search, spec, reference and `llms.txt` endpoint anonymously (criterion 7)
+- [x] [qa] Integration: each audited action writes exactly one entry with the right actor, target and result; filter + CSV return the same rows and columns; no entry contains the issued key, gateway token or SMTP password; product owner and viewer get 403 on audit log and CSV (criteria 9–10)
+- [x] [qa] Playwright e2e: admin assigns product owner and viewer and each sees the right controls; approval flow from sign-up to waiting page to approved developer area; private portal redirect; audit log filter and Export CSV; quickstart still works with all settings off
+- [ ] [backend] Fix: Audit log key entries show the credential ID instead of app, team and key prefix
+- [ ] [frontend] Fix: Audit log Export CSV button always fails with an error toast
+- [ ] [frontend] Fix: Spec 015 admin landing and sidebar changes break existing e2e journeys
 ## UX  _(ui-designer)_
 Design: [`docs/design/015-portal-governance.md`](../design/015-portal-governance.md). Four new admin
 screens — **Staff** (table + add/change/remove dialogs, product picker, "One portal admin must
@@ -348,17 +350,35 @@ no-permission states, exact copy, keyboard/focus order and 375px card layouts. N
 - Backend: added fail-closed staff/product authorization, staff and registration administration, private-portal enforcement, account lifecycle controls, immutable audit records with filtered CSV export, and the governance database migration plus generated SDK contract. Server, database and SDK lint, typecheck and package tests pass (400 server tests, 15 database tests and 17 SDK tests); QA should validate role boundaries, last-admin concurrency, pending/rejected sessions, private-route allowlisting and audit coverage through end-to-end flows.
 
 ## Test report  _(qa-tester)_
-Commit tested: `<sha>` · Portal: `<url from worktree-compose env>`
+Commit tested: `2b6c108` · Portal: `http://localhost:3010` (worktree stack left up)
 
 | Criterion | Test file | Result |
 | --- | --- | --- |
+| 1 Staff roles, next-request effect, list, last-admin 409 (incl. concurrent) | `apps/server/src/governance-qa.test.ts` (AC 1), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
+| 2 Product owner: A saved, B and admin areas 403, nothing changed | `apps/server/src/governance-qa.test.ts` (AC 2), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
+| 3 Viewer reads; every admin write route 403 | `apps/server/src/governance-qa.test.ts` (AC 3), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
+| 4 Pending sign-up, waiting page, app/team/key/request/invite 403, existing accounts unaffected | `apps/server/src/governance-qa.test.ts` (AC 4–5), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
+| 5 Approve (email only with SMTP), reject blocks sign-in and ends sessions | `apps/server/src/governance-qa.test.ts` (AC 4–5), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
+| 6 Required Company / Use case, values in queue | `apps/server/src/governance-qa.test.ts` (AC 6 and 8), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
+| 7 Private portal: redirect, 401 on catalog/page/search/spec/llms.txt, auth pages reachable | `apps/server/src/governance-qa.test.ts` (AC 7), `apps/portal/e2e/governance.test.ts` (AC 7) | pass |
+| 8 Allowed domains, letter case, subdomain, email change | `apps/server/src/governance-qa.test.ts` (AC 6 and 8), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
+| 9 One entry per action, actor/target/result, no secret | `apps/server/src/governance-qa.test.ts` (AC 9–10) | **fail** — key target is the credential ID (`it.fails` pins it) |
+| 10 Filters + CSV parity, PO/viewer 403 | `apps/server/src/governance-qa.test.ts` (AC 9–10), `apps/portal/e2e/governance.test.ts` (AC 9–10) | **fail** — CSV endpoint correct; Export CSV button never downloads (`test.fail` pins it) |
+
+Full pass on `2b6c108`: lint ✓, typecheck ✓, `pnpm test` ✓ (server 430, portal 487, all packages green),
+`pnpm test:e2e` 124 passed / 11 failed / 2 skipped (see the e2e regression bug), quickstart
+`worktree-compose up -d --build --wait` healthy, portal 200 and catalog served.
 
 Long notes go in `docs/specs/log/015.md`, not here.
 
 ### Bugs
 <!-- Track every finding here. `node scripts/factory.mjs linear issue <id> bug|review` adds a key for a blocker or major only. -->
-- [ ] …
-
+- [ ] Audit log key entries show the credential ID instead of app, team and key prefix (major)
+- [ ] Audit log Export CSV button always fails with an error toast (major)
+- [ ] Spec 015 admin landing and sidebar changes break existing e2e journeys (major)
+- [ ] Minor: viewers can read `GET /v1/admin/registrations` (contract says Portal admin), exposing sign-up emails, company and use case
+- [ ] Minor: `POST /v1/admin/gateways/test` is audited as `gateway.create` though nothing changed (`it.fails` in `governance-qa.test.ts`)
+- [ ] Minor: tracing settings changes (`/v1/admin/tracing`) write no audit entry; the audit matcher looks for `/settings/tracing`
 ## User testing  _(user-tester)_
 | User story | Result | Evidence |
 | --- | --- | --- |
@@ -379,3 +399,20 @@ return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
 - [ ] API contract, README and docs updated
 - [ ] Tech-lead review has no blocking findings
 - [ ] Elango merged the PR
+
+### Deferred Linear
+- **Bug** — Bug: Audit log key entries show the credential ID instead of app, team and key prefix (major)
+  - parent: JSO-243
+  - priority: high
+  - create when the Linear limit allows
+  - body: Criterion 9: an audit entry for a key must name its app, team and key prefix (design: key …<keyHint> · app <name> · team <name>). Today the generic onSend hook in apps/server/src/audit.ts builds every target from body.name/title/email or the route param, so a key revoke is labelled with the credential UUID and settings entries are labelled with the raw URL path (/api/v1/admin/settings/registration).  Steps: a developer creates an app (POST /api/v1/apps) and revokes its key (DELETE /api/v1/apps/{appId}/credentials/{credentialId}); open GET /api/v1/admin/audit-log?action=key.revoke. Expected: target.label like 'key …ab12 · app Audit App · team Personal'. Actual: target.label is the credential id.  Evidence: apps/server/src/governance-qa.test.ts 'names a key by its app, team and key prefix, never the key' (marked it.fails; flip to it when fixed).
+- **Bug** — Bug: Audit log Export CSV button always fails with an error toast (major)
+  - parent: JSO-243
+  - priority: high
+  - create when the Linear limit allows
+  - body: Criterion 10: Admin → Audit log → Export CSV never downloads. apps/portal/components/admin-audit-log.tsx calls api.GET('/v1/admin/audit-log.csv') with the default JSON parser, so parsing the text/csv body throws and the catch shows the error toast.  Steps: sign in as a portal admin, open /admin/audit-log, set any filters (or none), click Export CSV. Expected: audit-log.csv downloads with the filtered rows. Actual: toast 'Couldn't export the audit log. Try again.'; the server answered 200 text/csv.  Evidence: apps/portal/e2e/governance.test.ts '015 AC 10: Export CSV button downloads exactly the filtered entries' (test.fail; remove the annotation when fixed). The CSV endpoint itself is correct (same rows and columns as the list).
+- **Bug** — Bug: Spec 015 admin landing and sidebar changes break existing e2e journeys (major)
+  - parent: JSO-243
+  - priority: high
+  - create when the Linear limit allows
+  - body: Full e2e run (pnpm test:e2e against the worktree stack, commit 2b6c108) has existing journeys failing after spec 015's admin-shell changes: staff sign-in now lands on /admin (new Admin overview) instead of /dashboard, /admin no longer redirects to /admin/gateways, the sidebar gained Overview and renamed Requests to Access requests, and developers now get a 404 on /admin/insights instead of the in-page no-access state.  Failing because of 015 (either update the test to the 015 design or fix the regression): - account-security.test.ts 007 M2 one admin navigation (1280px and 390px): no 'Admin section' navigation - admin-sidebar-shell.test.ts 024 AC 1–3: /admin stays on the overview, expected /admin/gateways - journeys.ts JSO-176/177/184 and JSO-219 (sign-in): admin sign-in lands on /admin, expected /dashboard - create-app-products.test.ts 023 AC1–9: lands on Admin overview - usage.test.ts 011: developer sees 404, not 'You don't have access to Insights' - unified-journey.test.ts 019 AC1: Main navigation links differ  Probably not 015 (environment or already failing on main; recheck after the fix): setup-gateways JSO-399/405/406, reference-snippets Node.js POST (fails in main CI), gateway.ts sample seed (spawnSync docker ENOBUFS), unified-journey JSO-189 outage, versions 012 (admin POST /v1/apps gets admin-not-developer).  Evidence: test-results/*/error-context.md from the run; scratchpad log.
