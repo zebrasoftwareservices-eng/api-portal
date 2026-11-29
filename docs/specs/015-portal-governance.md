@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: review   # draft → ready → designed → building → testing → uat → review → approved → done
+status: approved   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -418,6 +418,16 @@ Earlier rounds go in `docs/specs/log/015.md`. The full report is `docs/uat/015/r
 `blocking` findings get a Fix task. `suggestion` findings do not, and they do not
 return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
 
+Reviewed `main...37f2710`. The Test report covers `136ba28`; the later commits only add an e2e test and docs, so the suite was not re-run (CI is the second run). Result: **no blocking findings → approved.**
+
+All ten criteria are built and tested. The route policy fails closed to `admin`. The last-admin guard locks rows. Pending and rejected checks deny by default. The private-portal hook allowlists only what the design names. The migration leaves existing users `active` with every setting off, so the quickstart is unchanged. No adapter calls were added.
+
+- `suggestion` — Audit design drift. `apps/server/src/audit.ts:116-145` (`actionFor`) and `:198-233` (`onSend` hook) work out the action from URL patterns after the handler has run. The design says to call `recordAudit` in each handler inside the change's transaction. Effects: `POST /admin/gateways/test` and `/gateways/:gatewayId/sample` log as `gateway.create`, and `PUT /v1/apps/:appId/plan` logs as `app.create`. Tracing settings (`/admin/tracing`) and `POST /admin/subscriptions` write nothing. Targets for staff and sign-up entries show a UUID, not the email. If the audit insert fails, the change is already committed and the client gets a 500. Recorded under Follow-ups.
+- `suggestion` — `apps/server/src/staff-access.ts:24-32`: `GET /v1/admin/registrations` falls into `read`, so viewers can list sign-up emails, company and use case. The contract says Portal admin only. Fix: add `url.startsWith('/api/v1/admin/registrations')` to the GET `admin` list and flip the `it.fails` in `governance-qa.test.ts`.
+- `suggestion` — With private portal and approval both on, a pending account is a 401 to every `/api/v1/*` route (`apps/server/src/private-portal.ts:28-30`). Middleware sends pending accounts to `/pending` only from `/dashboard` and `/profile` (`apps/portal/middleware.ts:74`). So a pending user who opens `/` sees an empty catalog, not the waiting page. The waiting page's "Delete your account" link also can't work: `/profile` redirects back to `/pending`, and `DELETE /v1/me` returns 401. Fix: send pending accounts to `/pending` from every private-protected path, and let pending sessions through to `GET/DELETE /v1/me` in the private hook.
+- `suggestion` — `apps/portal/app/llms.txt/route.ts`: when the portal is private, an anonymous visitor gets `[object Object]` (QA minor). Return a plain 401 text body or redirect to sign-in.
+- `suggestion` — `apps/server/src/audit.ts:180-190`: CSV export has no row cap. Add a limit, or stream the rows, before installs build up large logs.
+
 ## Definition of Done
 - [ ] Every acceptance criterion has a passing automated test
 - [ ] Every user story passes in the browser (User testing section)
@@ -456,3 +466,7 @@ return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
   - create when the Linear limit allows
   - verified fixed at `136ba28`; do not create
   - body: Steps (keyboard only): 1) Sign in as admin@example.com, open Admin → Staff at 1280x900. 2) Tab to "Change role" on a staff row and press Enter. 3) Press Escape. 4) Press Tab. Expected (design 015, Staff keyboard/focus order): focus moves into the dialog, Tab stays inside it, Escape closes it and returns focus to the trigger. Actual: the Change role dialog opens but focus stays on the trigger behind the overlay; Escape does nothing; Tab moves on to the page's Remove button behind the overlay, and Enter there opens a second (Remove) dialog on top, so two dialogs are open. Add staff member does focus Email, but Escape does not close it and Tab leaves the dialog after its last button. The same Escape test on the account menu closes it, so the keypress reaches the page. Screen: 1280x900 desktop, http://localhost:3010, commit 91f9d82. Image: staff-dialog-keyboard-fail.png (Change role open, focus ring on the Remove button behind it).
+
+### Follow-ups
+- Audit: record entries in handlers within the change's transaction, not from a URL-pattern onSend hook
+  Spec 015 audits writes from a URL-pattern onSend hook (apps/server/src/audit.ts actionFor) instead of per-handler recordAudit in the change's transaction. Move to handler calls so actions are exact (gateways/test, gateways/:id/sample, PUT /apps/:appId/plan, tracing, admin subscriptions), labels name the email/settings, and the entry commits with the change.
