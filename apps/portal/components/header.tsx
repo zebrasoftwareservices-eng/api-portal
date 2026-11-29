@@ -9,6 +9,7 @@ import { DEFAULT_PUBLIC_NAVIGATION, portalViewer, visibleHeaderItems } from '../
 import { HeaderSearch } from './header-search';
 import { usePortal } from './providers';
 import { usePreviewLogo, usePublicTheme } from './theme-provider';
+import { RoleBadge } from './staff-access';
 
 function currentFor(item: PublicNavigation['header'][number], pathname: string) {
   if (item.kind === 'builtin') {
@@ -20,13 +21,14 @@ function currentFor(item: PublicNavigation['header'][number], pathname: string) 
   return pathname === item.href ? 'page' : undefined;
 }
 
-export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?: PublicNavigation }) {
+export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal = false }: { navigation?: PublicNavigation; privatePortal?: boolean }) {
   const { user, sessionState } = usePortal();
   const theme = usePublicTheme();
   const previewLogo = usePreviewLogo();
   const pathname = usePathname();
   const router = useRouter();
   const admin = pathname === '/admin' || pathname.startsWith('/admin/');
+  const staff = user?.role === 'admin' || user?.role === 'product-owner' || user?.role === 'viewer';
   const logo = admin ? null : previewLogo !== undefined ? previewLogo : theme.logoUrl;
   const close = useRef<HTMLButtonElement>(null);
   const viewer = portalViewer(user, sessionState);
@@ -108,7 +110,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
     if (isDemo())
       return (
         <>
-          {!mobile && <HeaderSearch variant="inline" />}
+          {!mobile && !privatePortal && <HeaderSearch variant="inline" />}
           <a href={QUICKSTART_URL} className="button">
             Run the quickstart
           </a>
@@ -117,7 +119,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
     if (user)
       return (
         <>
-          {user.role === 'admin' && !admin && (
+          {staff && !admin && (
             <a href="/admin/apis" aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
               Admin
             </a>
@@ -155,7 +157,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
     if (sessionState === 'unknown') return null;
     return (
       <>
-        {!mobile && <HeaderSearch variant="inline" />}
+        {!mobile && !privatePortal && <HeaderSearch variant="inline" />}
         <a href="/sign-in">Sign in</a>
         <a href="/sign-up" className="button">
           Sign up
@@ -166,7 +168,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
   function links(mobile = false) {
     return (
       <>
-        {legacy ? (
+        {privatePortal && !user ? null : legacy ? (
           <>
             <a
               href="/"
@@ -178,7 +180,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
             >
               APIs
             </a>
-            {!isDemo() && user && user.role !== 'admin' && (
+            {!isDemo() && user && !staff && (
               <a href="/dashboard" aria-current={pathname.startsWith('/dashboard') ? 'page' : undefined}>
                 My apps
               </a>
@@ -198,7 +200,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
         <a className="brand" href="/">
           {logo ? <img className="brand-logo" src={logo} alt="Developer Portal" /> : 'Developer Portal'}
         </a>
-        {user?.role === 'admin' ? (
+        {staff ? (
           <>
             {showAdminLinks && (
               <nav className="desktop-nav portal-links" aria-label="Portal links">
@@ -213,7 +215,7 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
                   <Button variant="ghost" aria-label={`Account menu for ${user.email}`}>
-                    <span className="account-email">{user.email}</span> <Chevron variant="menu" />
+                    <span className="account-email">{user.email}</span> <RoleBadge role={user.role} /> <Chevron variant="menu" />
                   </Button>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
@@ -234,8 +236,8 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION }: { navigation?
             {links()}
           </nav>
         )}
-        <HeaderSearch variant="icon" />
-        {user?.role !== 'admin' && (
+        {(!privatePortal || user) && <HeaderSearch variant="icon" />}
+        {!staff && (
           <div className="mobile-nav">
             <Dialog.Root>
               <Dialog.Trigger asChild>

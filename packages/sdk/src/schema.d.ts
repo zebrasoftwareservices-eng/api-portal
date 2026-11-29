@@ -1519,6 +1519,206 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What sign-up asks for and whether the portal is private
+         * @description Public, even with private portal on, so the sign-in and sign-up pages can render. Never
+         *     returns the allowed email domains.
+         */
+        get: operations["getRegistrationPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff members and their roles (Portal admin) */
+        get: operations["listStaff"];
+        put?: never;
+        /**
+         * Give an existing account a staff role (Portal admin)
+         * @description The account is found by email, ignoring case. It takes effect on that account's next
+         *     request. Audited as `staff.role.set`.
+         */
+        post: operations["addStaffMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a staff member's role or products (Portal admin)
+         * @description Send the whole object. Audited as `staff.role.set`.
+         */
+        put: operations["updateStaffMember"];
+        post?: never;
+        /**
+         * Remove a staff role (Portal admin)
+         * @description The account becomes a `developer` and loses its product assignments. Its apps and keys
+         *     are unchanged. Audited as `staff.role.remove`.
+         */
+        delete: operations["removeStaffMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/settings/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approval, sign-up fields, private portal and allowed domains (Portal admin) */
+        get: operations["getRegistrationSettings"];
+        /**
+         * Change registration and privacy settings (Portal admin)
+         * @description Send the whole object. Takes effect on the next request. Domains are stored lower-case
+         *     and de-duplicated. Turning approval on doesn't affect existing accounts; turning it off
+         *     leaves pending accounts in the queue. Audited as `settings.registration.update`.
+         */
+        put: operations["saveRegistrationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sign-up approval queue (Portal admin) */
+        get: operations["listRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/registrations/{userId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending sign-up (Portal admin)
+         * @description The account becomes `active` on its next request. With SMTP configured (spec 007), a
+         *     `registration-approved` email is queued. Audited as `registration.approve`.
+         */
+        post: operations["approveRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/registrations/{userId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending sign-up (Portal admin)
+         * @description The account becomes `rejected`, all its sessions are deleted and it can no longer sign
+         *     in. The row is kept, so the address can't sign up again. Audited as
+         *     `registration.reject`.
+         */
+        post: operations["rejectRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who did what and when (Portal admin)
+         * @description Newest first, cursor-paginated. Filters combine with AND.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-log.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every entry matching the filters, as CSV (Portal admin)
+         * @description Same filters and order as `listAuditEvents`, without paging. Columns, in order:
+         *     `time` (UTC ISO 8601), `actor`, `role`, `action`, `target`, `result`. RFC 4180 quoting;
+         *     a cell starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'`.
+         *     Sent with `Content-Disposition: attachment; filename="audit-log.csv"`.
+         */
+        get: operations["exportAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/theme": {
         parameters: {
             query?: never;
@@ -2541,8 +2741,14 @@ export interface components {
              */
             email: string;
             name: string;
-            /** @enum {string} */
-            role: "developer" | "admin";
+            role: components["schemas"]["PortalRole"];
+            /**
+             * @description `pending` while waiting for registration approval (spec 015). Accounts created before approval was turned on are `active`.
+             * @enum {string}
+             */
+            accountStatus: "active" | "pending" | "rejected";
+            /** @description With role `product-owner`, the products assigned to this account; otherwise empty */
+            ownedProductIds: string[];
             emailVerified: boolean;
             /**
              * Format: email
@@ -2629,6 +2835,123 @@ export interface components {
         AccountSettings: components["schemas"]["SaveAccountSettingsRequest"] & {
             /** @description SMTP settings are saved or set in the environment. `requireVerifiedEmail` can't be turned on without them. */
             mailConfigured: boolean;
+        };
+        /**
+         * @description `admin` is shown as Portal admin. The three non-developer roles are staff roles (spec 015, ADR 0021).
+         * @enum {string}
+         */
+        PortalRole: "developer" | "admin" | "product-owner" | "viewer";
+        /** @enum {string} */
+        StaffRole: "admin" | "product-owner" | "viewer";
+        StaffRoleWrite: {
+            role: components["schemas"]["StaffRole"];
+            /** @description Products a `product-owner` manages; may be empty. Must be absent or empty for other roles (400 otherwise). */
+            productIds?: string[];
+        };
+        AddStaffRequest: components["schemas"]["StaffRoleWrite"] & {
+            /** Format: email */
+            email: string;
+        };
+        StaffMember: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: email */
+            email: string;
+            name: string;
+            role: components["schemas"]["StaffRole"];
+            /** @description Assigned products, by name; empty unless `role` is `product-owner` */
+            products: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+        };
+        StaffList: {
+            staff: components["schemas"]["StaffMember"][];
+        };
+        RegistrationPolicy: {
+            /** @description Every page and catalog read needs an active account */
+            privatePortal: boolean;
+            /** @description New sign-ups wait for a Portal admin */
+            approvalRequired: boolean;
+            fields: {
+                /** @description Sign-up requires `company` */
+                company: boolean;
+                /** @description Sign-up requires `useCase` */
+                useCase: boolean;
+            };
+        };
+        RegistrationSettings: {
+            requireApproval: boolean;
+            privatePortal: boolean;
+            /**
+             * @description Empty means any domain. Each is a bare domain such as `example.com`, matched exactly
+             *     against the part after `@`, ignoring case (subdomains are not included).
+             */
+            allowedEmailDomains: string[];
+            fields: {
+                company: boolean;
+                useCase: boolean;
+            };
+        };
+        Registration: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: email */
+            email: string;
+            name: string;
+            company: string | null;
+            useCase: string | null;
+            /** @enum {string} */
+            status: "pending" | "active" | "rejected";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        RegistrationList: {
+            registrations: components["schemas"]["Registration"][];
+        };
+        /** @enum {string} */
+        AuditAction: "staff.role.set" | "staff.role.remove" | "settings.registration.update" | "settings.accounts.update" | "settings.mail.update" | "settings.tracing.update" | "registration.approve" | "registration.reject" | "gateway.create" | "gateway.update" | "gateway.delete" | "api.publish" | "api.update" | "api.delete" | "product.create" | "product.update" | "product.delete" | "plan.create" | "plan.update" | "plan.delete" | "product-access.grant" | "product-access.revoke" | "access-request.approve" | "access-request.reject" | "app.create" | "app.delete" | "key.create" | "key.regenerate" | "key.revoke" | "theme.publish" | "page.create" | "page.update" | "page.delete" | "navigation.update";
+        AuditEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: email
+             * @description The actor's email when the action happened; null for a system action
+             */
+            actor: string | null;
+            actorRole: components["schemas"]["PortalRole"];
+            action: components["schemas"]["AuditAction"];
+            target: {
+                /**
+                 * @example key
+                 * @example app
+                 * @example product
+                 * @example plan
+                 * @example user
+                 * @example gateway
+                 * @example api
+                 * @example page
+                 * @example settings
+                 */
+                type: string;
+                id: string | null;
+                /** @description Human-readable, built from names and hints only, e.g. "key …a1b2 · app Billing · team Acme". Never a secret. */
+                label: string;
+            };
+            /**
+             * @description `failure` only when the change was authorized but the gateway call failed
+             * @enum {string}
+             */
+            result: "success" | "failure";
+        };
+        AuditEventPage: {
+            entries: components["schemas"]["AuditEvent"][];
+            nextCursor: string | null;
         };
         /**
          * @description Six-digit hex colour. No names, alpha or functions, so values are safe to write into CSS.
@@ -3782,8 +4105,33 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Signed in but not an admin (`/problems/forbidden`) */
+        /**
+         * @description Signed in, but the caller's staff role doesn't allow this, or (for a product owner) the
+         *     product isn't assigned to them (`/problems/forbidden`). Nothing was changed. A pending
+         *     account gets `/problems/account-pending` instead.
+         */
         Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description This would leave the portal with no Portal admin (`/problems/last-portal-admin`). Nothing
+         *     was changed.
+         */
+        LastPortalAdmin: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The account isn't pending (`/problems/registration-decided`). Nothing was changed. */
+        RegistrationDecided: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3959,6 +4307,13 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Actor email, exact match ignoring case */
+        AuditActor: string;
+        AuditAction: components["schemas"]["AuditAction"];
+        /** @description First UTC day included */
+        AuditFrom: string;
+        /** @description Last UTC day included. Must not be before `from`. */
+        AuditTo: string;
         Slug: components["schemas"]["Slug"];
         AppId: string;
         CredentialId: string;
@@ -6537,6 +6892,341 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getRegistrationPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationPolicy"];
+                };
+            };
+        };
+    };
+    listStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every account whose role is not `developer`, ordered by email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    addStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddStaffRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description No account has this email (`/problems/account-not-found`), or a product id doesn't exist (`/problems/not-found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The account already has a staff role (`/problems/already-staff`; use `PUT`), or it is
+             *     pending or rejected (`/problems/account-not-active`). Nothing was changed.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRoleWrite"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["LastPortalAdmin"];
+        };
+    };
+    removeStaffMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["LastPortalAdmin"];
+        };
+    };
+    getRegistrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registration settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveRegistrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationSettings"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listRegistrations: {
+        parameters: {
+            query?: {
+                status?: "pending" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts with this status, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    approveRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RegistrationDecided"];
+        };
+    };
+    rejectRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RegistrationDecided"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description Actor email, exact match ignoring case */
+                actor?: components["parameters"]["AuditActor"];
+                action?: components["parameters"]["AuditAction"];
+                /** @description First UTC day included */
+                from?: components["parameters"]["AuditFrom"];
+                /** @description Last UTC day included. Must not be before `from`. */
+                to?: components["parameters"]["AuditTo"];
+                /** @description `nextCursor` from the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description Actor email, exact match ignoring case */
+                actor?: components["parameters"]["AuditActor"];
+                action?: components["parameters"]["AuditAction"];
+                /** @description First UTC day included */
+                from?: components["parameters"]["AuditFrom"];
+                /** @description Last UTC day included. Must not be before `from`. */
+                to?: components["parameters"]["AuditTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV with a header row */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getPublicTheme: {

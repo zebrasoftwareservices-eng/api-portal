@@ -369,11 +369,11 @@ export function registerTracing(
     };
   });
   server.get('/api/v1/admin/tracing', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     return tracingView(db, connection);
   });
   server.put('/api/v1/admin/tracing', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const input = settingsInput.parse(request.body);
     const traceEndpoint = normalizeUrl(input.traceEndpoint, 'traceEndpoint');
     const previous = await token(db, connection);
@@ -401,7 +401,7 @@ export function registerTracing(
     return tracingView(db, connection);
   });
   server.post('/api/v1/admin/tracing/test', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const input = settingsInput.parse(request.body);
     const gateway = requireEnabled(await connection.load());
     if (!gateway.adapter.capabilities().tracing)
@@ -488,7 +488,7 @@ export function registerTracing(
     return { passed: true, at: at.toISOString(), node, warnings: [] };
   });
   server.post('/api/v1/admin/tracing/selections', async (request, reply) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     if (!(await token(db, connection))) throw new Problem(409, 'tracing-not-configured', 'Save tracing settings first.');
     const input = z.strictObject({ kind: z.enum(['api', 'developer', 'team']), targetId: z.uuid() }).parse(request.body);
     const target = input.kind === 'api' ? apis : input.kind === 'developer' ? user : teams;
@@ -507,7 +507,7 @@ export function registerTracing(
     return reply.code(inserted.length ? 201 : 200).send(await selectionView(db, selection));
   });
   server.delete('/api/v1/admin/tracing/selections/:selectionId', async (request, reply) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { selectionId } = z.object({ selectionId: z.uuid() }).parse(request.params);
     const deleted = await db.delete(tracingSelections).where(eq(tracingSelections.id, selectionId)).returning();
     if (!deleted.length) throw notFound();
@@ -516,13 +516,13 @@ export function registerTracing(
     return reply.code(204).send();
   });
   server.get('/api/v1/admin/tracing/developers', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { q = '' } = z.object({ q: z.string().max(100).optional() }).parse(request.query);
     const rows = await db.select({ id: user.id, name: user.name, email: user.email }).from(user).where(and(eq(user.role, 'developer'), or(ilike(user.name, `%${q}%`), ilike(user.email, `%${q}%`)))).limit(20);
     return { items: rows };
   });
   server.get('/api/v1/admin/tracing/latest', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { apiId } = z.object({ apiId: z.uuid().optional() }).parse(request.query);
     const gateway = await connection.load();
     const rows = await db

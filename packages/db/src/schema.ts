@@ -239,6 +239,22 @@ export const products = pgTable(
     check('product_name', sql`length(btrim(${t.name})) between 1 and 80`),
   ],
 );
+export const productOwners = pgTable(
+  'product_owners',
+  {
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.userId] }),
+    index('product_owners_user_idx').on(t.userId),
+  ],
+);
 export const productTeams = pgTable(
   'product_teams',
   {
@@ -557,6 +573,14 @@ export const accountSettings = pgTable(
     requireVerifiedEmail: boolean('require_verified_email')
       .notNull()
       .default(false),
+    requireApproval: boolean('require_approval').notNull().default(false),
+    privatePortal: boolean('private_portal').notNull().default(false),
+    allowedEmailDomains: text('allowed_email_domains')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    signupCompany: boolean('signup_company').notNull().default(false),
+    signupUseCase: boolean('signup_use_case').notNull().default(false),
     signInFailureMax: integer('sign_in_failure_max').notNull().default(10),
     signInFailureWindowMinutes: integer('sign_in_failure_window_minutes')
       .notNull()
@@ -583,6 +607,30 @@ export const accountSettings = pgTable(
       t.resetEmailWindowMinutes,
       t.verificationEmailWindowMinutes,
     ].map((c, i) => check(`account_window_${i}`, sql`${c} between 1 and 1440`)),
+  ],
+);
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: uuid('id').primaryKey(),
+    occurredAt: time('occurred_at').notNull().defaultNow(),
+    actorUserId: uuid('actor_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    actorEmail: text('actor_email'),
+    actorRole: text('actor_role').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id'),
+    targetLabel: text('target_label').notNull(),
+    result: text('result').notNull().$type<'success' | 'failure'>(),
+  },
+  (t) => [
+    check('audit_event_result', sql`${t.result} in ('success','failure')`),
+    check('audit_event_target_label', sql`length(${t.targetLabel}) <= 500`),
+    index('audit_events_time_idx').on(t.occurredAt.desc(), t.id.desc()),
+    index('audit_events_actor_idx').on(sql`lower(${t.actorEmail})`, t.occurredAt.desc()),
+    index('audit_events_action_idx').on(t.action, t.occurredAt.desc()),
   ],
 );
 export const emailChangeRequests = pgTable('email_change_requests', {

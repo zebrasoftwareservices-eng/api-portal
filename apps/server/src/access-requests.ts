@@ -215,7 +215,7 @@ export function registerAccessRequests(
     }
   });
   server.get('/api/v1/admin/access-requests', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { status } = z
       .object({
         status: z.enum(['pending', 'approved', 'rejected']).default('pending'),
@@ -237,7 +237,7 @@ export function registerAccessRequests(
     server.post(
       `/api/v1/admin/access-requests/:requestId/${decision}`,
       async (request) => {
-        const user = await requireUser(auth, request, true);
+        const user = await requireUser(auth, request);
         const { requestId } = z
           .object({ requestId: z.uuid() })
           .parse(request.params);

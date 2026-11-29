@@ -2,13 +2,14 @@
 import { createClient } from '@portal/sdk';
 import { notFound } from 'next/navigation';
 import { isDemo } from '../../lib/demo';
+import { cookies } from 'next/headers';
 
 export async function GET() {
   if (isDemo()) notFound();
   try {
     const client = createClient({
       baseUrl: `${process.env.SERVER_URL || 'http://localhost:4000'}/api`,
-      credentials: 'omit',
+      headers: { cookie: (await cookies()).toString() },
       cache: 'no-store',
     });
     const { data, error, response } = await client.GET('/v1/llms.txt', {

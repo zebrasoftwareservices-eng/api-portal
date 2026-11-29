@@ -13,7 +13,9 @@ import {
 import { useResource } from './use-resource';
 import { DateValue } from './date';
 import { ProblemAlert } from './problem-alert';
+import { useStaffAccess } from './staff-access';
 export function AdminRequests() {
+  const access = useStaffAccess();
   const [filter, setFilter] = useState<
     'pending' | 'approved' | 'rejected' | 'all'
   >('pending');
@@ -175,7 +177,7 @@ export function AdminRequests() {
               <p>
                 Subscription name: <span className="mono">{item.name}</span>
               </p>
-              {item.status === 'pending' ? (
+              {item.status === 'pending' && access.canEditProduct(item.product.id) ? (
                 <div className="actions">
                   {[false, true].map((approve) => (
                     <Button
@@ -193,7 +195,7 @@ export function AdminRequests() {
                     </Button>
                   ))}
                 </div>
-              ) : (
+              ) : item.status === 'pending' ? <p className="muted">{access.isViewer ? 'View only' : 'Owned by another team'}</p> : (
                 <>
                   <AccessStatus status={item.status} />
                   {item.decision && (

@@ -12,6 +12,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { type Auth, requireUser } from './auth.js';
 import { securityProblem } from './security-problems.js';
+import { Problem } from './problem.js';
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 export type Bucket =
   | 'sign-in-failure'
@@ -24,6 +25,22 @@ export async function readAccountSettings(db: Database | Tx) {
   const [row] = await db.select().from(accountSettings);
   if (!row) throw new Error('Account settings missing');
   return row;
+}
+export async function assertAllowedEmailDomain(
+  db: Database | Tx,
+  email: string,
+) {
+  const settings = await readAccountSettings(db);
+  const emailDomain = email.trim().toLowerCase().split('@').at(-1) ?? '';
+  if (
+    settings.allowedEmailDomains.length &&
+    !settings.allowedEmailDomains.includes(emailDomain)
+  )
+    throw new Problem(
+      403,
+      'email-domain-not-allowed',
+      'Sign-up is limited to approved email domains.',
+    );
 }
 export async function limitLock(
   tx: Tx,
@@ -105,6 +122,41 @@ export async function limitedAuth(
   // Use the resolved URL sent to Better Auth (dot segments already removed),
   // then drop empty segments as Better Auth's router does.
   const route = '/' + pathname.split('/').filter(Boolean).join('/');
+  if (route === '/api/auth/sign-up/email') {
+    const signupBody =
+      request.body && typeof request.body === 'object'
+        ? (request.body as Record<string, unknown>)
+        : {};
+    const settings = await readAccountSettings(db);
+    const errors: { pointer: string; message: string }[] = [];
+    const company =
+      typeof signupBody.company === 'string' ? signupBody.company.trim() : '';
+    const useCase =
+      typeof signupBody.useCase === 'string' ? signupBody.useCase.trim() : '';
+    if (settings.signupCompany && !company)
+      errors.push({ pointer: '/company', message: 'Company is required.' });
+    else if (company.length > 200)
+      errors.push({
+        pointer: '/company',
+        message: 'Company must be 200 characters or fewer.',
+      });
+    if (settings.signupUseCase && !useCase)
+      errors.push({ pointer: '/useCase', message: 'Use case is required.' });
+    else if (useCase.length > 1000)
+      errors.push({
+        pointer: '/useCase',
+        message: 'Use case must be 1000 characters or fewer.',
+      });
+    if (errors.length)
+      throw new Problem(400, 'validation', 'Request validation failed.', errors);
+    if (typeof signupBody.email === 'string')
+      await assertAllowedEmailDomain(db, signupBody.email);
+    request.body = {
+      ...signupBody,
+      ...(company ? { company } : {}),
+      ...(useCase ? { useCase } : {}),
+    };
+  }
   if (route === '/api/auth/forget-password')
     return new Response(null, { status: 404 });
   if (

@@ -20,9 +20,9 @@ describe('admin shell', () => {
   it('renders the ordered sidebar, pending count, and longest current match', async () => {
     render(<AdminSidebar />);
     const nav = screen.getByRole('navigation', { name: 'Admin' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['APIs', 'Products', 'Apps', 'Requests', 'Insights', 'Tracing']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'APIs', 'Products', 'Apps', 'Access requests', 'Insights', 'Tracing']);
     expect(within(nav).getByRole('link', { name: 'Apps' })).toHaveAttribute('aria-current', 'page');
-    expect(await within(nav).findByRole('link', { name: 'Requests, 2 pending' })).toHaveTextContent('2');
+    expect(await within(nav).findByRole('link', { name: 'Access requests, 2 pending' })).toHaveTextContent('2');
     expect(within(nav).getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-expanded', 'false');
   });
   it('links Tracing after Insights and marks it current on /admin/tracing', () => {
@@ -33,12 +33,12 @@ describe('admin shell', () => {
     expect(within(nav).getByRole('link', { name: 'Tracing' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-expanded', 'false');
   });
-  it('adds Pages and Navigation at the end of the Admin group', () => {
+  it('keeps Pages and Navigation in the Admin group with governance links', () => {
     mocks.pathname = '/admin/pages';
     render(<AdminSidebar />);
     const nav = screen.getByRole('navigation', { name: 'Admin' });
     const labels = within(nav).getAllByRole('link').map((link) => link.textContent);
-    expect(labels.slice(-2)).toEqual(['Pages', 'Navigation']);
+    expect(labels).toEqual(expect.arrayContaining(['Pages', 'Navigation', 'Registration', 'Staff', 'Sign-ups', 'Audit log']));
     expect(within(nav).getByRole('link', { name: 'Pages' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Navigation' })).toHaveAttribute('href', '/admin/navigation');
   });

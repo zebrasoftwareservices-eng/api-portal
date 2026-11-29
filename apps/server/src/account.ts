@@ -6,6 +6,7 @@ import { uuidv7 } from 'uuidv7';
 import { and, eq, gt, asc, like, inArray } from 'drizzle-orm';
 import {
   user,
+  productOwners,
   account,
   apps,
   teams,
@@ -20,7 +21,12 @@ import {
 } from '@portal/adapter-sdk';
 import { sql } from 'drizzle-orm';
 import { type Auth, requireUser } from './auth.js';
-import { limitLock, readAccountSettings, type Tx } from './auth-limits.js';
+import {
+  assertAllowedEmailDomain,
+  limitLock,
+  readAccountSettings,
+  type Tx,
+} from './auth-limits.js';
 import { securityProblem } from './security-problems.js';
 import { ensurePersonalTeam, currentTeamId } from './teams.js';
 import { Problem } from './problem.js';
@@ -51,6 +57,7 @@ export async function userView(
     email: string;
     name: string;
     role: string;
+    accountStatus?: string;
     emailVerified: boolean;
   },
 ) {
@@ -66,6 +73,13 @@ export async function userView(
     );
   return {
     ...current,
+    accountStatus: current.accountStatus ?? 'active',
+    ownedProductIds: (
+      await db
+        .select({ id: productOwners.productId })
+        .from(productOwners)
+        .where(eq(productOwners.userId, current.id))
+    ).map((row) => row.id),
     currentTeamId: await currentTeamId(db, current.id),
     pendingEmail: pending?.newEmail ?? null,
     verificationRequired: (await readAccountSettings(db)).requireVerifiedEmail,
@@ -230,12 +244,13 @@ export function registerAccount(
   enqueue: EnqueueMail,
 ) {
   server.get('/api/v1/me', async (request) => {
-    const current = await requireUser(auth, request);
+    const current = await requireUser(auth, request, { allowPending: true });
     return userView(db, {
       id: current.id,
       email: current.email,
       name: current.name,
       role: current.role,
+      accountStatus: current.accountStatus,
       emailVerified: current.emailVerified,
     });
   });
@@ -253,6 +268,7 @@ export function registerAccount(
       email: current.email,
       name,
       role: current.role,
+      accountStatus: current.accountStatus,
       emailVerified: current.emailVerified,
     });
   });
@@ -265,6 +281,7 @@ export function registerAccount(
         ? { ...raw, newEmail: raw.newEmail.trim().toLowerCase() }
         : raw,
     );
+    await assertAllowedEmailDomain(db, newEmail);
     const token = randomBytes(32).toString('base64url');
     await db.transaction(async (tx) => {
       await tx
@@ -311,6 +328,7 @@ export function registerAccount(
         email: current.email,
         name: current.name,
         role: current.role,
+        accountStatus: current.accountStatus,
         emailVerified: current.emailVerified,
       }),
     );
@@ -383,7 +401,7 @@ export function registerAccount(
     }
   });
   server.delete('/api/v1/me', async (request, reply) => {
-    const current = await requireUser(auth, request);
+    const current = await requireUser(auth, request, { allowPending: true });
     const { password } = z
       .strictObject({ password: z.string().min(1).max(128) })
       .parse(request.body);

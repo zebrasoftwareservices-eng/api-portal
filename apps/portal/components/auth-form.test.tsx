@@ -148,6 +148,17 @@ describe('account forms', () => {
     );
     expect(mocks.get.mock.calls).toEqual([['/v1/me']]);
   });
+  it.each(['product-owner', 'viewer'])('lands a %s on the admin overview', async (role) => {
+    mocks.signin.mockResolvedValue({ data: { user: { id: 'staff' } } });
+    mocks.get.mockImplementation(async () => ({ data: { id: 'staff', role } }));
+    render(<AuthForm mode="sign-in" />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Email'), 'staff@example.com');
+    await user.type(screen.getByLabelText('Password'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/admin'));
+    expect(mocks.get.mock.calls).toEqual([['/v1/me']]);
+  });
   it('honors an explicit next target without checking for a gateway', async () => {
     mocks.signin.mockResolvedValue({ data: { user: { id: 'admin' } } });
     render(<AuthForm mode="sign-in" next="/admin/apis" />);

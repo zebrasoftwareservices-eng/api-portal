@@ -27,8 +27,25 @@ info:
       `change-password` always revokes the user's other sessions, as does a password reset.
       Better Auth's `change-email` and `delete-user` are disabled; the portal's own
       `/v1/me/email` and `DELETE /v1/me` replace them.
-      Operations marked `sessionCookie` need a signed-in user; `/v1/admin/*` also needs
-      `role = admin`.
+      Operations marked `sessionCookie` need a signed-in user; `/v1/admin/*` also needs a
+      staff role (spec 015, ADR 0021): `admin` (Portal admin), `product-owner` or `viewer`. Each
+      admin operation says which roles may call it; the rest answer 403 `/problems/forbidden`.
+      Viewers and product owners may call every admin `GET` except staff, settings and the audit
+      log. Product owners may also change the products assigned to them, their plans, their
+      access and access requests for them. Everything else is Portal admin only. Every staff
+      role is an operator, not a developer (ADR 0017).
+      `sign-up/email` also takes optional `company` and `useCase` strings (max 200 and 1000
+      characters). The server checks them, and the allowed email domains, before Better Auth is
+      called: a required field left empty is 400 `/problems/validation` with one `errors` entry
+      per missing field (`pointer` `/company` or `/useCase`), and an address outside the allowed
+      domains is 403 `/problems/email-domain-not-allowed` (the domains are never listed). With
+      registration approval on, the new account's `accountStatus` is `pending`. A pending account
+      can sign in, but every operation other than `GET /v1/me`, `DELETE /v1/me` and public reads
+      answers 403 `/problems/account-pending`. A rejected account's `sign-in/email` answers 403
+      with Better Auth code `ACCOUNT_REJECTED`, after the password is checked.
+      With private portal on, every operation without an active session answers 401
+      `/problems/unauthenticated`, except health, setup, `GET /v1/registration`, theme, the
+      token-gated invitation preview and email confirmation, and Kong ingest.
       Until the first admin exists, `/api/auth/sign-up/email` refuses every request; the first
       admin is created with `POST /v1/setup/admin` (spec 005).
     - Errors are RFC 9457 `application/problem+json` with a relative `type` URI such as
@@ -89,6 +106,8 @@ tags:
     description: Markdown pages and the header and footer links (spec 014, ADR 0020)
   - name: tracing
     description: Kong trace settings, selections, the latest trace and Kong trace ingest (spec 026, ADR 0018)
+  - name: governance
+    description: Staff roles, registration approval, private portal and the audit log (spec 015, ADR 0021)
 
 paths:
   /v1/health:
@@ -2332,6 +2351,256 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  /v1/registration:
+    get:
+      tags: [governance]
+      operationId: getRegistrationPolicy
+      summary: What sign-up asks for and whether the portal is private
+      description: |
+        Public, even with private portal on, so the sign-in and sign-up pages can render. Never
+        returns the allowed email domains.
+      responses:
+        '200':
+          description: The registration policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationPolicy' }
+
+  /v1/admin/staff:
+    get:
+      tags: [governance, admin]
+      operationId: listStaff
+      summary: Staff members and their roles (Portal admin)
+      responses:
+        '200':
+          description: Every account whose role is not `developer`, ordered by email
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [governance, admin]
+      operationId: addStaffMember
+      summary: Give an existing account a staff role (Portal admin)
+      description: |
+        The account is found by email, ignoring case. It takes effect on that account's next
+        request. Audited as `staff.role.set`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddStaffRequest' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffMember' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No account has this email (`/problems/account-not-found`), or a product id doesn't exist (`/problems/not-found`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: |
+            The account already has a staff role (`/problems/already-staff`; use `PUT`), or it is
+            pending or rejected (`/problems/account-not-active`). Nothing was changed.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /v1/admin/staff/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [governance, admin]
+      operationId: updateStaffMember
+      summary: Change a staff member's role or products (Portal admin)
+      description: Send the whole object. Audited as `staff.role.set`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffRoleWrite' }
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffMember' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/LastPortalAdmin' }
+    delete:
+      tags: [governance, admin]
+      operationId: removeStaffMember
+      summary: Remove a staff role (Portal admin)
+      description: |
+        The account becomes a `developer` and loses its product assignments. Its apps and keys
+        are unchanged. Audited as `staff.role.remove`.
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/LastPortalAdmin' }
+
+  /v1/admin/settings/registration:
+    get:
+      tags: [governance, admin]
+      operationId: getRegistrationSettings
+      summary: Approval, sign-up fields, private portal and allowed domains (Portal admin)
+      responses:
+        '200':
+          description: Registration settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [governance, admin]
+      operationId: saveRegistrationSettings
+      summary: Change registration and privacy settings (Portal admin)
+      description: |
+        Send the whole object. Takes effect on the next request. Domains are stored lower-case
+        and de-duplicated. Turning approval on doesn't affect existing accounts; turning it off
+        leaves pending accounts in the queue. Audited as `settings.registration.update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationSettings' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationSettings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/registrations:
+    get:
+      tags: [governance, admin]
+      operationId: listRegistrations
+      summary: The sign-up approval queue (Portal admin)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, rejected], default: pending }
+      responses:
+        '200':
+          description: Accounts with this status, oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/registrations/{userId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      tags: [governance, admin]
+      operationId: approveRegistration
+      summary: Approve a pending sign-up (Portal admin)
+      description: |
+        The account becomes `active` on its next request. With SMTP configured (spec 007), a
+        `registration-approved` email is queued. Audited as `registration.approve`.
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/RegistrationDecided' }
+
+  /v1/admin/registrations/{userId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      tags: [governance, admin]
+      operationId: rejectRegistration
+      summary: Reject a pending sign-up (Portal admin)
+      description: |
+        The account becomes `rejected`, all its sessions are deleted and it can no longer sign
+        in. The row is kept, so the address can't sign up again. Audited as
+        `registration.reject`.
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/RegistrationDecided' }
+
+  /v1/admin/audit-log:
+    get:
+      tags: [governance, admin]
+      operationId: listAuditEvents
+      summary: Who did what and when (Portal admin)
+      description: Newest first, cursor-paginated. Filters combine with AND.
+      parameters:
+        - $ref: '#/components/parameters/AuditActor'
+        - $ref: '#/components/parameters/AuditAction'
+        - $ref: '#/components/parameters/AuditFrom'
+        - $ref: '#/components/parameters/AuditTo'
+        - name: cursor
+          in: query
+          description: '`nextCursor` from the previous page'
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/audit-log.csv:
+    get:
+      tags: [governance, admin]
+      operationId: exportAuditEvents
+      summary: Every entry matching the filters, as CSV (Portal admin)
+      description: |
+        Same filters and order as `listAuditEvents`, without paging. Columns, in order:
+        `time` (UTC ISO 8601), `actor`, `role`, `action`, `target`, `result`. RFC 4180 quoting;
+        a cell starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'`.
+        Sent with `Content-Disposition: attachment; filename="audit-log.csv"`.
+      parameters:
+        - $ref: '#/components/parameters/AuditActor'
+        - $ref: '#/components/parameters/AuditAction'
+        - $ref: '#/components/parameters/AuditFrom'
+        - $ref: '#/components/parameters/AuditTo'
+      responses:
+        '200':
+          description: CSV with a header row
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/theme:
     get:
       tags: [theme]
@@ -3328,6 +3597,25 @@ components:
       description: Better Auth session cookie set by /api/auth/sign-in/email or /sign-up/email
 
   parameters:
+    AuditActor:
+      name: actor
+      in: query
+      description: Actor email, exact match ignoring case
+      schema: { type: string, maxLength: 254 }
+    AuditAction:
+      name: action
+      in: query
+      schema: { $ref: '#/components/schemas/AuditAction' }
+    AuditFrom:
+      name: from
+      in: query
+      description: First UTC day included
+      schema: { type: string, format: date }
+    AuditTo:
+      name: to
+      in: query
+      description: Last UTC day included. Must not be before `from`.
+      schema: { type: string, format: date }
     Slug:
       name: slug
       in: path
@@ -3424,7 +3712,22 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Signed in but not an admin (`/problems/forbidden`)
+      description: |
+        Signed in, but the caller's staff role doesn't allow this, or (for a product owner) the
+        product isn't assigned to them (`/problems/forbidden`). Nothing was changed. A pending
+        account gets `/problems/account-pending` instead.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    LastPortalAdmin:
+      description: |
+        This would leave the portal with no Portal admin (`/problems/last-portal-admin`). Nothing
+        was changed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RegistrationDecided:
+      description: The account isn't pending (`/problems/registration-decided`). Nothing was changed.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -3900,12 +4203,20 @@ components:
 
     User:
       type: object
-      required: [id, email, name, role, emailVerified, pendingEmail, verificationRequired, currentTeamId]
+      required: [id, email, name, role, accountStatus, ownedProductIds, emailVerified, pendingEmail, verificationRequired, currentTeamId]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email, description: The address the account signs in with }
         name: { type: string }
-        role: { type: string, enum: [developer, admin] }
+        role: { $ref: '#/components/schemas/PortalRole' }
+        accountStatus:
+          type: string
+          enum: [active, pending, rejected]
+          description: '`pending` while waiting for registration approval (spec 015). Accounts created before approval was turned on are `active`.'
+        ownedProductIds:
+          type: array
+          description: With role `product-owner`, the products assigned to this account; otherwise empty
+          items: { type: string, format: uuid }
         emailVerified: { type: boolean }
         pendingEmail:
           type: [string, 'null']
@@ -4031,6 +4342,195 @@ components:
             mailConfigured:
               type: boolean
               description: SMTP settings are saved or set in the environment. `requireVerifiedEmail` can't be turned on without them.
+
+    PortalRole:
+      type: string
+      enum: [developer, admin, product-owner, viewer]
+      description: '`admin` is shown as Portal admin. The three non-developer roles are staff roles (spec 015, ADR 0021).'
+
+    StaffRole:
+      type: string
+      enum: [admin, product-owner, viewer]
+
+    StaffRoleWrite:
+      type: object
+      required: [role]
+      additionalProperties: false
+      properties:
+        role: { $ref: '#/components/schemas/StaffRole' }
+        productIds:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          description: Products a `product-owner` manages; may be empty. Must be absent or empty for other roles (400 otherwise).
+          items: { type: string, format: uuid }
+
+    AddStaffRequest:
+      allOf:
+        - $ref: '#/components/schemas/StaffRoleWrite'
+        - type: object
+          required: [email]
+          properties:
+            email: { type: string, format: email, maxLength: 254 }
+
+    StaffMember:
+      type: object
+      required: [userId, email, name, role, products]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { $ref: '#/components/schemas/StaffRole' }
+        products:
+          type: array
+          description: Assigned products, by name; empty unless `role` is `product-owner`
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+
+    StaffList:
+      type: object
+      required: [staff]
+      properties:
+        staff:
+          type: array
+          items: { $ref: '#/components/schemas/StaffMember' }
+
+    RegistrationPolicy:
+      type: object
+      required: [privatePortal, approvalRequired, fields]
+      properties:
+        privatePortal: { type: boolean, description: Every page and catalog read needs an active account }
+        approvalRequired: { type: boolean, description: New sign-ups wait for a Portal admin }
+        fields:
+          type: object
+          required: [company, useCase]
+          properties:
+            company: { type: boolean, description: Sign-up requires `company` }
+            useCase: { type: boolean, description: Sign-up requires `useCase` }
+
+    RegistrationSettings:
+      type: object
+      required: [requireApproval, privatePortal, allowedEmailDomains, fields]
+      additionalProperties: false
+      properties:
+        requireApproval: { type: boolean }
+        privatePortal: { type: boolean }
+        allowedEmailDomains:
+          type: array
+          maxItems: 50
+          description: |
+            Empty means any domain. Each is a bare domain such as `example.com`, matched exactly
+            against the part after `@`, ignoring case (subdomains are not included).
+          items:
+            type: string
+            minLength: 3
+            maxLength: 253
+            pattern: '^(?=.{3,253}$)([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$'
+        fields:
+          type: object
+          required: [company, useCase]
+          additionalProperties: false
+          properties:
+            company: { type: boolean }
+            useCase: { type: boolean }
+
+    Registration:
+      type: object
+      required: [userId, email, name, company, useCase, status, createdAt, decidedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+        company: { type: [string, 'null'] }
+        useCase: { type: [string, 'null'] }
+        status: { type: string, enum: [pending, active, rejected] }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+
+    RegistrationList:
+      type: object
+      required: [registrations]
+      properties:
+        registrations:
+          type: array
+          items: { $ref: '#/components/schemas/Registration' }
+
+    AuditAction:
+      type: string
+      enum:
+        - staff.role.set
+        - staff.role.remove
+        - settings.registration.update
+        - settings.accounts.update
+        - settings.mail.update
+        - settings.tracing.update
+        - registration.approve
+        - registration.reject
+        - gateway.create
+        - gateway.update
+        - gateway.delete
+        - api.publish
+        - api.update
+        - api.delete
+        - product.create
+        - product.update
+        - product.delete
+        - plan.create
+        - plan.update
+        - plan.delete
+        - product-access.grant
+        - product-access.revoke
+        - access-request.approve
+        - access-request.reject
+        - app.create
+        - app.delete
+        - key.create
+        - key.regenerate
+        - key.revoke
+        - theme.publish
+        - page.create
+        - page.update
+        - page.delete
+        - navigation.update
+
+    AuditEvent:
+      type: object
+      required: [id, occurredAt, actor, actorRole, action, target, result]
+      properties:
+        id: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        actor:
+          type: [string, 'null']
+          format: email
+          description: The actor's email when the action happened; null for a system action
+        actorRole: { $ref: '#/components/schemas/PortalRole' }
+        action: { $ref: '#/components/schemas/AuditAction' }
+        target:
+          type: object
+          required: [type, id, label]
+          properties:
+            type: { type: string, examples: [key, app, product, plan, user, gateway, api, page, settings] }
+            id: { type: [string, 'null'] }
+            label:
+              type: string
+              description: 'Human-readable, built from names and hints only, e.g. "key …a1b2 · app Billing · team Acme". Never a secret.'
+        result:
+          type: string
+          enum: [success, failure]
+          description: '`failure` only when the change was authorized but the gateway call failed'
+
+    AuditEventPage:
+      type: object
+      required: [entries, nextCursor]
+      properties:
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEvent' }
+        nextCursor: { type: [string, 'null'] }
 
     ThemeColor:
       type: string

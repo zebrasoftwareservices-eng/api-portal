@@ -338,7 +338,7 @@ export function registerUsage(
     };
   });
   server.get('/api/v1/admin/insights', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const now = new Date(),
       from = new Date(
         Date.UTC(

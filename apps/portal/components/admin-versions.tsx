@@ -17,6 +17,7 @@ import {
   invalidVersionMessage,
 } from './lint-findings';
 import { versionHref } from '../lib/version-links';
+import { useStaffAccess } from './staff-access';
 export function AdminVersions({
   initial,
   initialUrl = '',
@@ -24,6 +25,7 @@ export function AdminVersions({
   initial: ApiDetail;
   initialUrl?: string;
 }) {
+  const access = useStaffAccess();
   const [detail, setDetail] = useState(initial);
   const health = useResource(() => api.GET('/v1/health'));
   const [source, setSource] = useState(initialUrl ? 'url' : 'file');
@@ -272,7 +274,7 @@ export function AdminVersions({
                     >
                       View<span className="sr-only"> version {v.version}</span>
                     </a>
-                    {!v.isLatest && (
+                    {access.canAdmin && !v.isLatest && (
                       <Button
                         variant="secondary"
                         disabled={pending || !!setting}
@@ -295,7 +297,7 @@ export function AdminVersions({
           <a href={`/apis/${detail.slug}/changelog`}>View changelog</a>
         </p>
       </section>
-      <form
+      {access.canAdmin && <form
         className="form stack"
         ref={form}
         noValidate
@@ -426,7 +428,7 @@ export function AdminVersions({
         >
           {pending ? 'Linting and publishing…' : 'Publish version'}
         </Button>
-      </form>
+      </form>}
     </div>
   );
 }

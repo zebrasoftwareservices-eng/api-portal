@@ -176,7 +176,7 @@ export async function registerPages(server: FastifyInstance, db: Database, auth:
   });
 
   server.get('/api/v1/admin/pages', privateNoStore, async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const rows = await db.select().from(pages).orderBy(desc(pages.updatedAt));
     return {
       items: await Promise.all(
@@ -186,7 +186,7 @@ export async function registerPages(server: FastifyInstance, db: Database, auth:
   });
 
   server.post('/api/v1/admin/pages', privateNoStore, async (request, reply) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     const input = pageWrite.parse(request.body);
     try {
       const [row] = await db
@@ -202,7 +202,7 @@ export async function registerPages(server: FastifyInstance, db: Database, auth:
   });
 
   server.get('/api/v1/admin/pages/:pageId', privateNoStore, async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const id = pageId(request);
     const [row] = await db.select().from(pages).where(eq(pages.id, id));
     if (!row) throw notFound();
@@ -210,7 +210,7 @@ export async function registerPages(server: FastifyInstance, db: Database, auth:
   });
 
   server.put('/api/v1/admin/pages/:pageId', privateNoStore, async (request) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     const id = pageId(request);
     const input = pageWrite.parse(request.body);
     try {
@@ -228,7 +228,7 @@ export async function registerPages(server: FastifyInstance, db: Database, auth:
   });
 
   server.delete('/api/v1/admin/pages/:pageId', privateNoStore, async (request, reply) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const [deleted] = await db.delete(pages).where(eq(pages.id, pageId(request))).returning({ id: pages.id });
     if (!deleted) throw notFound();
     return reply.code(204).send();

@@ -2,6 +2,7 @@
 import { createClient } from '@portal/sdk';
 import { cache } from 'react';
 import { isDemo } from './demo';
+import { cookies } from 'next/headers';
 import { DEFAULT_PUBLIC_THEME, normalizePublicTheme, type PublicTheme } from './theme';
 type ThemeGet = {
   GET: (
@@ -16,6 +17,7 @@ export async function fetchPublicTheme(): Promise<PublicTheme> {
   try {
     const client = createClient({
       baseUrl: `${process.env.SERVER_URL || 'http://localhost:4000'}/api`,
+      headers: { cookie: (await cookies()).toString() },
       cache: 'no-store',
     }) as unknown as ThemeGet;
     const { data, response } = await client.GET('/v1/theme', { signal: controller.signal });

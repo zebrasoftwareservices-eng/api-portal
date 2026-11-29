@@ -118,14 +118,14 @@ export function registerProductAccess(
   enqueueRevocation: EnqueueRevocation,
 ) {
   server.get('/api/v1/admin/products/:productId/access', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { productId } = z
       .object({ productId: z.uuid() })
       .parse(request.params);
     return accessView(db, productId);
   });
   server.put('/api/v1/admin/products/:productId/access', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { productId } = z
       .object({ productId: z.uuid() })
       .parse(request.params);
@@ -241,7 +241,7 @@ export function registerProductAccess(
     return accessView(db, productId, { ...result, pending: pending.length });
   });
   server.get('/api/v1/admin/teams', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { q, limit } = z
       .object({
         q: z.string().max(100).optional(),
@@ -288,7 +288,7 @@ export function registerProductAccess(
     };
   });
   server.post('/api/v1/admin/subscriptions', async (request, reply) => {
-    const user = await requireUser(auth, request, true);
+    const user = await requireUser(auth, request);
     const input = z
       .strictObject({
         planId: z.uuid(),

@@ -126,7 +126,7 @@ export async function registerGateways(
   await server.register(async (app) => {
     const users = new WeakMap<FastifyRequest, string>();
     app.addHook('onRequest', async (request) => {
-      users.set(request, (await requireUser(auth, request, true)).id);
+      users.set(request, (await requireUser(auth, request)).id);
     });
     await app.register(rateLimit, {
       global: false,

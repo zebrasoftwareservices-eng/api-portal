@@ -26,7 +26,7 @@ export type MailPayload =
   | {
       template: Extract<
         Template,
-        'verify' | 'reset-password' | 'confirm-email'
+        'verify' | 'reset-password' | 'confirm-email' | 'registration-approved'
       >;
       userId: string;
       to: string;

@@ -317,7 +317,7 @@ export function registerImport(
   linter: Linter,
 ) {
   server.get('/api/v1/admin/gateway/services', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { adapter } = requireEnabled(await connection.load());
     const [services, linked] = await Promise.all([
       adapter.listServices(),
@@ -335,7 +335,7 @@ export function registerImport(
     '/api/v1/admin/apis',
     { bodyLimit: 6 * 1024 * 1024 },
     async (request, reply) => {
-      const user = await requireUser(auth, request, true);
+      const user = await requireUser(auth, request);
       let { adapter, row: gateway } = requireEnabled(await connection.load());
       let gatewayId = gateway.id;
       const input = inputSchema.parse(request.body);

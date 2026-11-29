@@ -28,19 +28,24 @@ test('024 AC 1–3, 6, 9–10: admin shell navigation and invalid account limits
     (await signIn(context.request, 'admin@example.com', 'change-me-now')).status(),
   ).toBe(200);
 
+  // Spec 015: /admin is the admin overview for every staff role.
   await page.goto('/admin');
-  await expect(page).toHaveURL(/\/admin\/gateways$/);
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { name: 'Admin overview', exact: true })).toBeVisible();
   const sidebar = page.getByRole('navigation', { name: 'Admin', exact: true });
   await expect(sidebar).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+  await page.goto('/admin/gateways');
   await expect(sidebar.getByRole('button', { name: 'Admin' })).toHaveAttribute(
     'aria-expanded',
     'true',
   );
   expect(await sidebar.locator('a').allTextContents()).toEqual([
+    'Overview',
     'APIs',
     'Products',
     'Apps',
-    'Requests',
+    'Access requests',
     'Insights',
     'Tracing',
     'APIs',
@@ -50,6 +55,10 @@ test('024 AC 1–3, 6, 9–10: admin shell navigation and invalid account limits
     'Theme',
     'Pages',
     'Navigation',
+    'Registration',
+    'Staff',
+    'Sign-ups',
+    'Audit log',
   ]);
   await expect(sidebar.getByRole('link', { name: 'Gateways' })).toHaveAttribute(
     'aria-current',

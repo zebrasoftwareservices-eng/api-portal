@@ -16,6 +16,7 @@ import {
   type AdminTeam,
 } from './access-shared';
 import type { Product } from './plans';
+import { useStaffAccess } from './staff-access';
 type Visibility = components['schemas']['ProductVisibility'];
 const options: [Visibility, string, string][] = [
   ['open', 'Open', 'Listed for everyone, even signed out.'],
@@ -32,6 +33,7 @@ const options: [Visibility, string, string][] = [
   ],
 ];
 export function ProductAccess({ product }: { product: Product }) {
+  const editable = useStaffAccess().canEditProduct(product.id);
   const r = useResource(() =>
     api.GET('/v1/admin/products/{productId}/access', {
       params: { path: { productId: product.id } },
@@ -122,7 +124,7 @@ export function ProductAccess({ product }: { product: Product }) {
         />
       ) : (
         <>
-          <fieldset disabled={pending} className="stack">
+          {editable ? <fieldset disabled={pending} className="stack">
             <legend>Visibility</legend>
             {options.map(([value, label, description]) => (
               <label key={value}>
@@ -141,11 +143,11 @@ export function ProductAccess({ product }: { product: Product }) {
                 </span>
               </label>
             ))}
-          </fieldset>
+          </fieldset> : <p>Visibility: <strong>{options.find(([value]) => value === selected)?.[1]}</strong></p>}
           {selected === 'internal' && (
             <div className="stack">
               <h3>Teams with access</h3>
-              <TeamCombobox multiple value={named} onChange={setTeams} />
+              {editable ? <TeamCombobox multiple value={named} onChange={setTeams} /> : <p>{named.map((team) => teamLabel(team)).join(', ') || 'No teams'}</p>}
             </div>
           )}
           {problem && (
@@ -158,9 +160,9 @@ export function ProductAccess({ product }: { product: Product }) {
               }
             />
           )}
-          <Button disabled={pending || !changed} onClick={() => void save()}>
+          {editable && <Button disabled={pending || !changed} onClick={() => void save()}>
             {pending ? 'Saving…' : 'Save access'}
-          </Button>
+          </Button>}
           {pendingCount > 0 && (
             <div className="alert warning">
               <p>
@@ -193,12 +195,12 @@ export function ProductAccess({ product }: { product: Product }) {
                     </li>
                   ))}
               </ul>
-              <Button onClick={() => setAssign(true)}>Assign to a team</Button>
+              {editable && <Button onClick={() => setAssign(true)}>Assign to a team</Button>}
             </>
           )}
         </>
       )}
-      <Confirmation
+      {editable && <Confirmation
         error={problem}
         problem={confirmation}
         pending={pending}
@@ -207,7 +209,7 @@ export function ProductAccess({ product }: { product: Product }) {
           setProblem(undefined);
         }}
         onSave={(choice) => void save(choice)}
-      />
+      />}
       {confirmation && problem && (
         <div role="alert">{problem.detail || problem.title}</div>
       )}

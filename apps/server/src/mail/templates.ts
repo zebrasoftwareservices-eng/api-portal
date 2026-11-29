@@ -3,6 +3,7 @@ export type Template =
   | 'verify'
   | 'reset-password'
   | 'confirm-email'
+  | 'registration-approved'
   | 'test'
   | 'team-invitation'
   | 'access-approved'
@@ -67,6 +68,12 @@ export function renderMail(
       body: `${data.inviterName} invited you to join ${data.teamName} as ${data.role}. Sign in or create an account with ${data.email} to accept.`,
       label: 'Accept invitation',
       footer: `This invitation expires at ${data.expiresAt}. If you were not expecting it, you can ignore this email.`,
+    },
+    'registration-approved': {
+      subject: `Registration approved on ${host}`,
+      body: `Hi ${data.name},\n\nYour developer portal registration for ${host} was approved. You can now sign in.`,
+      label: 'Sign in',
+      footer: 'Contact your portal administrator if you need help.',
     },
     verify: {
       subject: `Verify your email for ${host}`,

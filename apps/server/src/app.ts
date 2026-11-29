@@ -39,6 +39,11 @@ import { Problem } from './problem.js';
 import { registerTracing } from './tracing.js';
 import { registerPages } from './pages.js';
 import { registerNavigation } from './navigation.js';
+import { registerStaffAccess } from './staff-access.js';
+import { registerPrivatePortal } from './private-portal.js';
+import { registerStaff } from './staff.js';
+import { registerRegistrations } from './registrations.js';
+import { registerAudit } from './audit.js';
 const fastifyRequire = createRequire(import.meta.url);
 const { stdSerializers } = createRequire(fastifyRequire.resolve('fastify'))(
   'pino',
@@ -166,6 +171,9 @@ export async function createApp(options: AppOptions) {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   problemHandler(app);
+  registerPrivatePortal(app, db, auth);
+  registerStaffAccess(app, db, auth);
+  registerAudit(app, db, auth);
   app.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
@@ -198,6 +206,8 @@ export async function createApp(options: AppOptions) {
   });
   registerAccount(app, db, auth, connection, config, enqueue);
   registerAdminSettings(app, db, auth, config);
+  registerStaff(app, db, auth);
+  registerRegistrations(app, db, auth, config, enqueue);
   await registerTheme(app, db, auth);
   app.get('/api/v1/health/live', async () => ({ status: 'ok' }));
   app.get('/api/v1/health/ready', async () => databaseReadiness(db));

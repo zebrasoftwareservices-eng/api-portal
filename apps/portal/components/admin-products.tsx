@@ -22,7 +22,10 @@ import { SuccessNotice } from './success-notice';
 import { ProductAccess } from './product-access';
 import { Confirmation } from './access-shared';
 import { DateValue } from './date';
+import { NoPermission, ProductReadOnly, useStaffAccess } from './staff-access';
 export function AdminProducts() {
+  const access = useStaffAccess();
+  const [scope, setScope] = useState<'mine' | 'all'>(access.ownedProductIds.length ? 'mine' : 'all');
   const { data, error, loading, reload } = useResource(() =>
     api.GET('/v1/products'),
   );
@@ -30,12 +33,13 @@ export function AdminProducts() {
     <div className="stack">
       <PageHeader
         title="Products"
-        actions={
+        actions={access.canAdmin ? (
           <a className="button" href="/admin/products/new">
             Create product
           </a>
-        }
+        ) : undefined}
       />
+      {access.role === 'product-owner' && access.ownedProductIds.length > 0 && <div className="tabs" role="group" aria-label="Show products"><Button variant={scope === 'mine' ? 'default' : 'ghost'} aria-pressed={scope === 'mine'} onClick={() => setScope('mine')}>My products</Button><Button variant={scope === 'all' ? 'default' : 'ghost'} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>All products</Button></div>}
       {loading ? (
         <div className="skeleton" role="status">
           Loading products…
@@ -50,11 +54,11 @@ export function AdminProducts() {
         <EmptyState
           title="No products yet"
           description="Group published APIs into a product, then add plans with rate limits and quotas."
-          action={
+          action={access.canAdmin ? (
             <a className="button" href="/admin/products/new">
               Create product
             </a>
-          }
+          ) : undefined}
         />
       ) : (
         <Table>
@@ -69,10 +73,10 @@ export function AdminProducts() {
             </tr>
           </thead>
           <tbody>
-            {data.items.map((p) => (
+            {data.items.filter((p) => scope === 'all' || access.ownedProductIds.includes(p.id)).map((p) => (
               <tr key={p.id}>
                 <td>
-                  <a href={`/admin/products/${p.slug}`}>{p.name}</a>
+                  <a href={`/admin/products/${p.slug}`}>{p.name}</a>{' '}{access.role === 'product-owner' && access.ownedProductIds.includes(p.id) && <span className="badge">Yours</span>}
                 </td>
                 <td className="mono">{p.slug}</td>
                 <td>{p.apiCount} APIs</td>
@@ -95,6 +99,8 @@ export function AdminProduct({
   product: Product;
   notice?: string;
 }) {
+  const access = useStaffAccess();
+  const editable = access.canEditProduct(product.id);
   return (
     <div className="stack">
       <SuccessNotice message={notice} />
@@ -107,13 +113,14 @@ export function AdminProduct({
         ]}
         actions={
           <div className="actions">
-            <a className="button" href={`/admin/products/${product.slug}/edit`}>
+            {editable && <a className="button" href={`/admin/products/${product.slug}/edit`}>
               Edit product
-            </a>
+            </a>}
             <a href={`/products/${product.slug}`}>View product page</a>
           </div>
         }
       />
+      <ProductReadOnly productId={product.id} />
       <p>
         {product.slug} · {product.apiCount} APIs
       </p>
@@ -128,12 +135,12 @@ export function AdminProduct({
       <ProductAccess product={product} />
       <div className="page-header">
         <h2>Plans</h2>
-        <a
+        {editable && <a
           className="button"
           href={`/admin/products/${product.slug}/plans/new`}
         >
           Add plan
-        </a>
+        </a>}
       </div>
       <p className="muted">
         Changing a plan updates every subscription on it within a minute.
@@ -175,13 +182,13 @@ export function AdminProduct({
                 </td>
                 <td>{p.apis.map((a) => a.title).join(', ')}</td>
                 <td>
-                  <a
+                  {editable && <a
                     className="button secondary"
                     href={`/admin/products/${product.slug}/plans/${p.id}`}
                     aria-label={`Edit plan ${p.name}`}
                   >
                     Edit
-                  </a>
+                  </a>}
                 </td>
               </tr>
             ))}
@@ -198,9 +205,12 @@ export function ProductForm({
   product?: Product;
   apis: Api[];
 }) {
+  const access = useStaffAccess();
+  if ((!product && !access.canAdmin) || (product && !access.canEditProduct(product.id))) return <NoPermission />;
   return <Editor product={product} apis={apis} />;
 }
 export function PlanForm({ product, plan }: { product: Product; plan?: Plan }) {
+  if (!useStaffAccess().canEditProduct(product.id)) return <NoPermission />;
   return <Editor product={product} plan={plan} apis={product.apis} planMode />;
 }
 function Editor({

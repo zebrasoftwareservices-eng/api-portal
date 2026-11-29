@@ -181,7 +181,7 @@ export function registerAdminApps(
   auth: Auth,
 ) {
   server.get('/api/v1/admin/apps', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const query = pageQuery.parse(request.query);
     const cursor = query.cursor ? parseCursor(query.cursor) : null;
     const rows = await adminAppsQuery(
@@ -201,7 +201,7 @@ export function registerAdminApps(
     };
   });
   server.get('/api/v1/admin/apps/:appId', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { appId } = z.object({ appId: z.uuid() }).parse(request.params);
     const [row] = await adminAppsQuery(db, eq(apps.id, appId)).limit(1);
     if (!row) throw notFound();

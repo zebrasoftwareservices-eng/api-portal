@@ -8,21 +8,25 @@ import { usePortal } from './providers';
 import { Header } from './header';
 import { AdminSidebar } from './admin-sidebar';
 import { DemoNotice } from './demo-notice';
+import { ViewerBanner } from './staff-access';
 
-export function PortalShell({ children, navigation }: { children: ReactNode; navigation: PublicNavigation }) {
+export function PortalShell({ children, navigation, privatePortal = false }: { children: ReactNode; navigation: PublicNavigation; privatePortal?: boolean }) {
   const { user } = usePortal();
   const pathname = usePathname();
-  const admin = user?.role === 'admin';
-  const links = visibleFooterItems(navigation, pathname);
+  const staff = user?.role === 'admin' || user?.role === 'product-owner' || user?.role === 'viewer';
+  const links = privatePortal && !user ? [] : visibleFooterItems(navigation, pathname);
   return (
     <>
-      <Header navigation={navigation} />
-      {admin && <AdminSidebar variant="drawer" />}
+      <Header navigation={navigation} privatePortal={privatePortal} />
+      {staff && <AdminSidebar variant="drawer" />}
       <DemoNotice />
-      {admin ? (
+      {staff ? (
         <div className="admin-shell">
           <AdminSidebar />
-          <main id="main" className="container admin-content">{children}</main>
+          <main id="main" className="container admin-content">
+            <ViewerBanner />
+            {children}
+          </main>
         </div>
       ) : (
         <main id="main" className="container">{children}</main>
