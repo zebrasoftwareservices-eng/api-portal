@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: testing   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -329,7 +329,7 @@ QA
 - [x] [qa] Playwright e2e: admin assigns product owner and viewer and each sees the right controls; approval flow from sign-up to waiting page to approved developer area; private portal redirect; audit log filter and Export CSV; quickstart still works with all settings off
 - [x] [backend] Fix: Audit log key entries show the credential ID instead of app, team and key prefix
 - [x] [frontend] Fix: Audit log Export CSV button always fails with an error toast
-- [x] [frontend] Fix: Spec 015 admin landing and sidebar changes break existing e2e journeys
+- [ ] [frontend] Fix: Spec 015 admin landing and sidebar changes break existing e2e journeys
 ## UX  _(ui-designer)_
 Design: [`docs/design/015-portal-governance.md`](../design/015-portal-governance.md). Four new admin
 screens — **Staff** (table + add/change/remove dialogs, product picker, "One portal admin must
@@ -352,32 +352,37 @@ no-permission states, exact copy, keyboard/focus order and 375px card layouts. N
 - Frontend fixes: Export CSV now reads the response as text (`parseAs: 'text'`) and downloads `audit-log.csv`; the `test.fail` on 015 AC 10 is removed. Restored main's landing for portal admins (sign-in → `/dashboard` → `/admin/apps`, or `/setup/gateway`) while product owners and viewers land on the `/admin` overview, and developers again reach `/admin/insights` and `/admin/tracing` for the in-page no-access state. Updated e2e 024 AC 1–3 to the 015 design (Overview, Access requests, governance links) and rewrote 007 M2 against the spec 024 sidebar and drawer (its "Admin section" tabs were removed by 024, so it already failed on main); QA should rerun e2e. Portal lint, typecheck and 495 tests pass.
 
 ## Test report  _(qa-tester)_
-Commit tested: `2b6c108` · Portal: `http://localhost:3010` (worktree stack left up)
+Commit tested: `36c3a69` · Portal: `http://localhost:3010` (worktree stack left up)
 
 | Criterion | Test file | Result |
 | --- | --- | --- |
 | 1 Staff roles, next-request effect, list, last-admin 409 (incl. concurrent) | `apps/server/src/governance-qa.test.ts` (AC 1), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
 | 2 Product owner: A saved, B and admin areas 403, nothing changed | `apps/server/src/governance-qa.test.ts` (AC 2), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
-| 3 Viewer reads; every admin write route 403 | `apps/server/src/governance-qa.test.ts` (AC 3), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
+| 3 Viewer reads; every admin write route 403 | `apps/server/src/governance-qa.test.ts` (AC 3), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass (viewer can still read the sign-up queue: minor, `it.fails` pins it) |
 | 4 Pending sign-up, waiting page, app/team/key/request/invite 403, existing accounts unaffected | `apps/server/src/governance-qa.test.ts` (AC 4–5), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
 | 5 Approve (email only with SMTP), reject blocks sign-in and ends sessions | `apps/server/src/governance-qa.test.ts` (AC 4–5), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
 | 6 Required Company / Use case, values in queue | `apps/server/src/governance-qa.test.ts` (AC 6 and 8), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
 | 7 Private portal: redirect, 401 on catalog/page/search/spec/llms.txt, auth pages reachable | `apps/server/src/governance-qa.test.ts` (AC 7), `apps/portal/e2e/governance.test.ts` (AC 7) | pass |
 | 8 Allowed domains, letter case, subdomain, email change | `apps/server/src/governance-qa.test.ts` (AC 6 and 8), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
-| 9 One entry per action, actor/target/result, no secret | `apps/server/src/governance-qa.test.ts` (AC 9–10) | **fail** — key target is the credential ID (`it.fails` pins it) |
-| 10 Filters + CSV parity, PO/viewer 403 | `apps/server/src/governance-qa.test.ts` (AC 9–10), `apps/portal/e2e/governance.test.ts` (AC 9–10) | **fail** — CSV endpoint correct; Export CSV button never downloads (`test.fail` pins it) |
+| 9 One entry per action, actor/target/result, key named by app/team/hint, no secret | `apps/server/src/governance-qa.test.ts` (AC 9–10) | pass |
+| 10 Filters + CSV parity, Export CSV downloads, PO/viewer 403 | `apps/server/src/governance-qa.test.ts` (AC 9–10), `apps/portal/e2e/governance.test.ts` (AC 9–10, AC 10 Export CSV) | pass |
 
-Full pass on `2b6c108`: lint ✓, typecheck ✓, `pnpm test` ✓ (server 430, portal 487, all packages green),
-`pnpm test:e2e` 124 passed / 11 failed / 2 skipped (see the e2e regression bug), quickstart
-`worktree-compose up -d --build --wait` healthy, portal 200 and catalog served.
+Full pass on `36c3a69`: lint ✓, typecheck ✓, `pnpm test` ✓ (server 431, portal 493, all 14 tasks green),
+quickstart `worktree-compose up -d --build --wait` healthy (portal 200, health 200).
+`pnpm test:e2e` (worktree compose env exported): 128 passed / 7 failed / 2 skipped. All spec 015 and 024 e2e pass.
+Still failing on 015's admin navigation: 007 M2 at 1280px and 390px (the admin sidebar's APIs link goes to `/apis`, and
+Gateways, Mail, Accounts and Theme sit in a collapsed "Admin" group) and 019 AC1 (an admin on admin pages has no
+"Main navigation" APIs / My apps / Admin links). Not attributed to 015: 012 AC1-4 (an admin creating an app gets
+`admin-not-developer`, same on main), 023 AC1–9 ("Needs a plan" row missing), JSO-189 server outage and the
+sample-seed restart (`spawnSync docker ENOBUFS`), which are environment or pre-existing.
 
 Long notes go in `docs/specs/log/015.md`, not here.
 
 ### Bugs
 <!-- Track every finding here. `node scripts/factory.mjs linear issue <id> bug|review` adds a key for a blocker or major only. -->
-- [ ] Audit log key entries show the credential ID instead of app, team and key prefix (major)
-- [ ] Audit log Export CSV button always fails with an error toast (major)
-- [ ] Spec 015 admin landing and sidebar changes break existing e2e journeys (major)
+- [x] Audit log key entries show the credential ID instead of app, team and key prefix (major)
+- [x] Audit log Export CSV button always fails with an error toast (major)
+- [ ] Spec 015 admin landing and sidebar changes break existing e2e journeys (major): retest at `36c3a69` still fails 007 M2 (1280/390px) and 019 AC1 on the admin navigation
 - [ ] Minor: viewers can read `GET /v1/admin/registrations` (contract says Portal admin), exposing sign-up emails, company and use case
 - [ ] Minor: `POST /v1/admin/gateways/test` is audited as `gateway.create` though nothing changed (`it.fails` in `governance-qa.test.ts`)
 - [ ] Minor: tracing settings changes (`/v1/admin/tracing`) write no audit entry; the audit matcher looks for `/settings/tracing`
@@ -406,7 +411,7 @@ return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
 - **Bug** — Bug: Audit log key entries show the credential ID instead of app, team and key prefix (major)
   - parent: JSO-243
   - priority: high
-  - create when the Linear limit allows
+  - verified fixed at `36c3a69`; do not create
   - body: Criterion 9: an audit entry for a key must name its app, team and key prefix (design: key …<keyHint> · app <name> · team <name>). Today the generic onSend hook in apps/server/src/audit.ts builds every target from body.name/title/email or the route param, so a key revoke is labelled with the credential UUID and settings entries are labelled with the raw URL path (/api/v1/admin/settings/registration).  Steps: a developer creates an app (POST /api/v1/apps) and revokes its key (DELETE /api/v1/apps/{appId}/credentials/{credentialId}); open GET /api/v1/admin/audit-log?action=key.revoke. Expected: target.label like 'key …ab12 · app Audit App · team Personal'. Actual: target.label is the credential id.  Evidence: apps/server/src/governance-qa.test.ts 'names a key by its app, team and key prefix, never the key' (marked it.fails; flip to it when fixed).
 - **Bug** — Bug: Audit log Export CSV button always fails with an error toast (major)
   - parent: JSO-243
