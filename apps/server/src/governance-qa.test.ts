@@ -462,6 +462,12 @@ describe('AC 3: viewer is read-only', () => {
     for (const url of ['/api/v1/admin/staff', '/api/v1/admin/settings/registration', '/api/v1/admin/audit-log'])
       expectProblem(await call(viewer, 'GET', url), 403);
   });
+
+  // Minor (spec 015 Bugs): the contract says Portal admin, but viewers read the
+  // sign-up queue (emails, company, use case). Flip it.fails to it once fixed.
+  it.fails('cannot read the sign-up queue', async () => {
+    expectProblem(await call(viewer, 'GET', '/api/v1/admin/registrations?status=pending'), 403);
+  });
 });
 
 describe('AC 4–5: registration approval', () => {
