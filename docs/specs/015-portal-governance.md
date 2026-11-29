@@ -327,7 +327,7 @@ QA
 - [x] [qa] Integration: required sign-up fields and allowed domains incl. letter case, subdomain and email change (criteria 6, 8); private portal returns 401 on every catalog, page, search, spec, reference and `llms.txt` endpoint anonymously (criterion 7)
 - [x] [qa] Integration: each audited action writes exactly one entry with the right actor, target and result; filter + CSV return the same rows and columns; no entry contains the issued key, gateway token or SMTP password; product owner and viewer get 403 on audit log and CSV (criteria 9–10)
 - [x] [qa] Playwright e2e: admin assigns product owner and viewer and each sees the right controls; approval flow from sign-up to waiting page to approved developer area; private portal redirect; audit log filter and Export CSV; quickstart still works with all settings off
-- [ ] [backend] Fix: Audit log key entries show the credential ID instead of app, team and key prefix
+- [x] [backend] Fix: Audit log key entries show the credential ID instead of app, team and key prefix
 - [ ] [frontend] Fix: Audit log Export CSV button always fails with an error toast
 - [ ] [frontend] Fix: Spec 015 admin landing and sidebar changes break existing e2e journeys
 ## UX  _(ui-designer)_
@@ -348,6 +348,7 @@ no-permission states, exact copy, keyboard/focus order and 375px card layouts. N
 
 - Frontend: added role-aware admin navigation and controls plus Staff, Audit log, Registration and Sign-ups screens; added registration fields, pending/declined account states, and private-portal redirects/cookie-forwarded no-store reads. QA should exercise all three staff roles, the last-admin error, filtered CSV parity, approval decisions, domain errors and anonymous private routes at desktop and 375px widths; portal lint, typecheck and all 487 tests pass.
 - Backend: added fail-closed staff/product authorization, staff and registration administration, private-portal enforcement, account lifecycle controls, immutable audit records with filtered CSV export, and the governance database migration plus generated SDK contract. Server, database and SDK lint, typecheck and package tests pass (400 server tests, 15 database tests and 17 SDK tests); QA should validate role boundaries, last-admin concurrency, pending/rejected sessions, private-route allowlisting and audit coverage through end-to-end flows.
+- Backend fix: key audit entries (`key.create|regenerate|revoke`) now label the target `key …<keyHint> · app <name> · team <name>` with the credential ID as target id, looked up from the credential (revoke uses the path ID; create/regenerate use the response ID, falling back to the app). The QA `it.fails` key-label test is flipped to `it`; server lint, typecheck and all 430 tests pass.
 
 ## Test report  _(qa-tester)_
 Commit tested: `2b6c108` · Portal: `http://localhost:3010` (worktree stack left up)

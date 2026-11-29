@@ -735,9 +735,8 @@ describe('AC 9–10: audit log', () => {
     expect(dump).not.toContain(smtpPassword);
   });
 
-  // Bug (spec 015 Bugs): the key entry's target is the credential UUID, not
-  // "key …<hint> · app <name> · team <name>". Flip it.fails to it once fixed.
-  it.fails('names a key by its app, team and key prefix, never the key', () => {
+  // Key entries are labelled "key …<hint> · app <name> · team <name>".
+  it('names a key by its app, team and key prefix, never the key', () => {
     expect(keyEntry).toBeDefined();
     expect(keyEntry!.label).not.toContain(keyEntry!.key);
     expect(keyEntry!.label).toContain(keyEntry!.hint);

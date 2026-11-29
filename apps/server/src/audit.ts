@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, desc, eq, gt, ilike, lt, lte, or, type SQL } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
-import { auditEvents, type Database } from '@portal/db';
+import { apps, auditEvents, credentials, teams, type Database } from '@portal/db';
 import type { Auth } from './auth.js';
 import { headersFor } from './auth.js';
 import { Problem } from './problem.js';
@@ -134,6 +134,45 @@ function actionFor(request: FastifyRequest): { action: string; target: AuditTarg
   return found ? { action: found[1], target: found[2](id, label) } : null;
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function credentialIdFrom(payload: unknown): string | null {
+  if (typeof payload !== 'string') return null;
+  try {
+    const id = (JSON.parse(payload) as { id?: unknown }).id;
+    return typeof id === 'string' && uuidPattern.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Key audit label: `key …<keyHint> · app <name> · team <name>`. Never the key itself. */
+export async function keyAuditTarget(
+  db: Pick<Database, 'select'>,
+  credentialId: string | null,
+  appId: string | null,
+): Promise<AuditTarget> {
+  if (credentialId && uuidPattern.test(credentialId)) {
+    const [row] = await db
+      .select({ hint: credentials.keyHint, app: apps.name, team: teams.name })
+      .from(credentials)
+      .innerJoin(apps, eq(apps.id, credentials.appId))
+      .innerJoin(teams, eq(teams.id, apps.teamId))
+      .where(eq(credentials.id, credentialId))
+      .limit(1);
+    if (row) return keyTarget(credentialId, `key …${row.hint} · app ${row.app} · team ${row.team}`);
+  }
+  if (appId && uuidPattern.test(appId)) {
+    const [row] = await db
+      .select({ app: apps.name, team: teams.name })
+      .from(apps)
+      .innerJoin(teams, eq(teams.id, apps.teamId))
+      .where(eq(apps.id, appId))
+      .limit(1);
+    if (row) return keyTarget(credentialId, `key · app ${row.app} · team ${row.team}`);
+  }
+  return keyTarget(credentialId, 'key');
+}
+
 export function registerAudit(server: FastifyInstance, db: Database, auth: Auth) {
   server.get('/api/v1/admin/audit-log', async (request) => {
     const input = filtersSchema.parse(request.query);
@@ -164,11 +203,19 @@ export function registerAudit(server: FastifyInstance, db: Database, auth: Auth)
     if (!audited || (reply.statusCode >= 300 && reply.statusCode < 500)) return payload;
     const session = await auth.api.getSession({ headers: headersFor(request) });
     if (!session) return payload;
+    let auditTarget = audited.target;
+    if (audited.action.startsWith('key.')) {
+      const params = (request.params ?? {}) as Record<string, string>;
+      const credentialId = audited.action === 'key.revoke'
+        ? (params.credentialId ?? null)
+        : credentialIdFrom(payload) ?? params.credentialId ?? null;
+      auditTarget = await keyAuditTarget(db, credentialId, params.appId ?? null);
+    }
     await recordAudit(
       db,
       session.user,
       audited.action,
-      audited.target,
+      auditTarget,
       reply.statusCode >= 500 ? 'failure' : 'success',
     );
     return payload;
