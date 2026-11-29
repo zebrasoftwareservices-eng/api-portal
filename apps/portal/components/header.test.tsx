@@ -67,6 +67,22 @@ it('gives admins an account-only top bar without developer links', () => {
   expect(screen.queryByRole('link', { name: 'My apps' })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
 });
+it('gives product owners and viewers the staff top bar without developer links', () => {
+  for (const role of ['product-owner', 'viewer']) {
+    state.user = { role, email: `${role}@example.com` };
+    const { unmount } = render(<Header />);
+    expect(screen.getByRole('navigation', { name: 'Admin account' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My apps' })).not.toBeInTheDocument();
+    unmount();
+  }
+});
+it('keeps an anonymous private-portal header bare', () => {
+  render(<Header privatePortal />);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Sign up' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'APIs' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+});
 it.each(['escape', 'close'] as const)(
   'starts on Close menu, traps focus and restores focus with %s',
   async (method) => {

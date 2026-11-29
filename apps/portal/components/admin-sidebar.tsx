@@ -6,12 +6,14 @@ import { Button, Chevron, Dialog } from '@portal/ui';
 import { api } from '../lib/client';
 import { assignLocation } from '../lib/navigate';
 import { useResource } from './use-resource';
+import { useStaffAccess } from './staff-access';
 
 const primary = [
+  ['/admin', 'Overview'],
   ['/apis', 'APIs'],
   ['/admin/products', 'Products'],
   ['/admin/apps', 'Apps'],
-  ['/admin/requests', 'Requests'],
+  ['/admin/requests', 'Access requests'],
   ['/admin/insights', 'Insights'],
   ['/admin/tracing', 'Tracing'],
 ] as const;
@@ -23,6 +25,10 @@ const admin = [
   ['/admin/theme', 'Theme'],
   ['/admin/pages', 'Pages'],
   ['/admin/navigation', 'Navigation'],
+  ['/admin/settings/registration', 'Registration'],
+  ['/admin/staff', 'Staff'],
+  ['/admin/sign-ups', 'Sign-ups'],
+  ['/admin/audit-log', 'Audit log'],
 ] as const;
 
 function currentHref(pathname: string) {
@@ -32,6 +38,7 @@ function currentHref(pathname: string) {
 }
 
 function SidebarLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const access = useStaffAccess();
   const pending = useResource(() =>
     api.GET('/v1/admin/access-requests', { params: { query: { status: 'pending' } } }),
   );
@@ -42,27 +49,28 @@ function SidebarLinks({ pathname, onNavigate }: { pathname: string; onNavigate?:
   }, [pending.reload]);
   const count = pending.data?.items.length || 0;
   const current = currentHref(pathname);
-  const expanded = admin.some(([href]) => current === href);
+  const adminLinks = access.canAdmin ? admin : [];
+  const expanded = adminLinks.some(([href]) => current === href);
   const link = ([href, label]: (typeof primary)[number] | (typeof admin)[number], child = false) => (
     <a
       key={href}
       className={`admin-sidebar-item${child ? ' child' : ''}`}
       href={href}
       aria-current={current === href ? 'page' : undefined}
-      aria-label={label === 'Requests' && count ? `Requests, ${count} pending` : undefined}
+      aria-label={label === 'Access requests' && count ? `Access requests, ${count} pending` : undefined}
       onClick={onNavigate}
     >
       <span>{label}</span>
-      {label === 'Requests' && count > 0 && (
+      {label === 'Access requests' && count > 0 && (
         <span className="badge" aria-hidden="true">{count > 99 ? '99+' : count}</span>
       )}
     </a>
   );
   return (
     <nav className="admin-sidebar-nav" aria-label="Admin">
-      {primary.map((item) => link(item))}
-      <div className="admin-sidebar-divider" />
-      <button
+      {primary.filter(([href]) => access.canAdmin || href !== '/admin/tracing').map((item) => link(item))}
+      {access.canAdmin && <div className="admin-sidebar-divider" />}
+      {access.canAdmin && <button
         className="admin-sidebar-item admin-group-button"
         type="button"
         aria-expanded={expanded}
@@ -70,8 +78,8 @@ function SidebarLinks({ pathname, onNavigate }: { pathname: string; onNavigate?:
         onClick={() => assignLocation('/admin/gateways')}
       >
         <span>Admin</span><Chevron />
-      </button>
-      {expanded && <div id="admin-group">{admin.map((item) => link(item, true))}</div>}
+      </button>}
+      {expanded && <div id="admin-group">{adminLinks.map((item) => link(item, true))}</div>}
     </nav>
   );
 }

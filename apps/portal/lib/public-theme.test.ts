@@ -4,6 +4,7 @@ import { DEFAULT_PUBLIC_THEME } from './theme';
 
 const createClient = vi.hoisted(() => vi.fn());
 vi.mock('@portal/sdk', () => ({ createClient }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ toString: () => 'session=theme' }) }));
 
 import { fetchPublicTheme } from './public-theme';
 
@@ -41,6 +42,7 @@ describe('fetchPublicTheme', () => {
     const theme = await fetchPublicTheme();
     expect(createClient).toHaveBeenCalledWith({
       baseUrl: 'http://server.test/api',
+      headers: { cookie: 'session=theme' },
       cache: 'no-store',
     });
     expect(theme.stylesheetUrl).toBe('/api/v1/theme.css?v=abc');

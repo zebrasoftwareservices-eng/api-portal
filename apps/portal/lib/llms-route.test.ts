@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('NOT_FOUND');
   },
 }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ toString: () => 'session=llms' }) }));
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -16,8 +17,7 @@ it('forwards the anonymous text and cache headers through the generated client',
   vi.stubEnv('SERVER_URL', 'https://server.example');
   const fetch = vi.fn(async (request: Request) => {
     expect(request.url).toBe('https://server.example/api/v1/llms.txt');
-    expect(request.credentials).toBe('omit');
-    expect(request.headers.has('cookie')).toBe(false);
+    expect(request.headers.get('cookie')).toBe('session=llms');
     expect(request.headers.has('apikey')).toBe(false);
     return new Response('# Developer Portal\n', {
       headers: {

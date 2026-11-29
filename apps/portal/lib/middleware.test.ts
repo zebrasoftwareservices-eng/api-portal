@@ -23,9 +23,11 @@ describe('protected portal routes', () => {
     createAuthClient.mockReturnValue({ getSession });
     createSdkClient.mockReturnValue({ GET: getSetup });
     vi.stubEnv('PORTAL_DEMO_ACTIVE', 'false');
-    getSetup.mockResolvedValue({
-      data: { adminRequired: false, setupTokenRequired: false },
-    });
+    getSetup.mockImplementation((path: string) => Promise.resolve({
+      data: path === '/v1/registration'
+        ? { privatePortal: false, approvalRequired: false, fields: { company: false, useCase: false } }
+        : { adminRequired: false, setupTokenRequired: false },
+    }));
     vi.resetModules();
     middleware = (await import('../middleware')).middleware;
   });
@@ -48,7 +50,7 @@ describe('protected portal routes', () => {
     const response = await middleware(
       new NextRequest('https://portal.example/setup'),
     );
-    expect(getSetup).toHaveBeenCalledTimes(1);
+    expect(getSetup.mock.calls.filter(([path]) => path === '/v1/setup')).toHaveLength(1);
     expect(new URL(response.headers.get('location')!).pathname).toBe('/');
   });
   it('leaves public pages available during a server outage', async () => {
@@ -110,7 +112,7 @@ describe('protected portal routes', () => {
   });
 
   it.each([{ role: 'developer' }, {}])(
-    'returns a 404 for a non-admin %j',
+    'returns a 404 for a non-staff account %j',
     async (user) => {
       getSession.mockResolvedValue({ data: { user } });
       const response = await middleware(
@@ -123,16 +125,31 @@ describe('protected portal routes', () => {
     },
   );
 
-  it.each(['/admin/insights', '/admin/tracing'])(
-    'allows a non-admin to reach the permission screen at %s',
-    async (path) => {
-      getSession.mockResolvedValue({ data: { user: { role: 'developer' } } });
+  it.each(['product-owner', 'viewer'])(
+    'allows %s staff into the admin shell',
+    async (role) => {
+      getSession.mockResolvedValue({ data: { user: { role } } });
       const response = await middleware(
-        new NextRequest(`https://portal.example${path}`),
+        new NextRequest('https://portal.example/admin/products'),
       );
       expect(response.headers.get('x-middleware-next')).toBe('1');
     },
   );
+
+  it('redirects an anonymous private-portal visit without exposing the page', async () => {
+    getSetup.mockImplementation((path: string) => Promise.resolve({ data: path === '/v1/registration' ? { privatePortal: true } : { adminRequired: false } }));
+    getSession.mockResolvedValue({ data: null });
+    const response = await middleware(new NextRequest('https://portal.example/apis/payments?version=2'));
+    const location = new URL(response.headers.get('location')!);
+    expect(location.pathname).toBe('/sign-in');
+    expect(location.searchParams.get('next')).toBe('/apis/payments?version=2');
+  });
+
+  it('sends a pending account to the waiting page', async () => {
+    getSession.mockResolvedValue({ data: { user: { role: 'developer', accountStatus: 'pending' } } });
+    const response = await middleware(new NextRequest('https://portal.example/dashboard'));
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/pending');
+  });
 
   it('allows an admin to open the import page', async () => {
     getSession.mockResolvedValue({ data: { user: { role: 'admin' } } });

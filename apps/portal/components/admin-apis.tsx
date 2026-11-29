@@ -16,11 +16,13 @@ import {
   RulesetBanner,
   invalidVersionMessage,
 } from './lint-findings';
+import { useStaffAccess } from './staff-access';
 export function serviceLabel(s: GatewayService) {
   const paths = s.routes.flatMap((r) => r.paths);
   return `${s.name} — ${paths.slice(0, 2).join(', ') || 'no route path'}${paths.length > 2 ? ` +${paths.length - 2} more` : ''} — key-auth ${s.keyAuth ? 'on' : 'off'}${s.linkedApiSlug ? ` · linked to /apis/${s.linkedApiSlug}` : ''}`;
 }
 export function AdminApis() {
+  const access = useStaffAccess();
   const services = useResource(
     () => api.GET('/v1/admin/gateway/services'),
     true,
@@ -382,7 +384,7 @@ export function AdminApis() {
             onRetry={refreshServices}
           />
         ))}
-      {services.data && !blocked && (
+      {access.canAdmin && services.data && !blocked && (
         <form
           ref={form}
           noValidate

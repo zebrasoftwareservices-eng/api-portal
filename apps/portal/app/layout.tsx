@@ -11,7 +11,7 @@ import '@fontsource/atkinson-hyperlegible/latin-700.css';
 import './globals.css';
 import './products/[slug]/products.css';
 import './theme-editor.css';
-import { currentUser } from '../lib/server';
+import { currentUser, serverClient } from '../lib/server';
 import { loadPublicTheme } from '../lib/public-theme';
 import { Providers } from '../components/providers';
 import { PortalShell } from '../components/portal-shell';
@@ -34,10 +34,11 @@ export default async function Layout({
 }: {
   children: React.ReactNode;
 }) {
-  const [session, theme, navigation] = await Promise.all([
+  const [session, theme, navigation, registration] = await Promise.all([
     currentUser(),
     loadPublicTheme(),
     loadPublicNavigation(),
+    serverClient().then((client) => client.GET('/v1/registration')).then((result) => result.data).catch(() => undefined),
   ]);
   return (
     <html lang="en" data-theme={theme.defaultMode === 'system' ? undefined : theme.defaultMode}>
@@ -55,7 +56,7 @@ export default async function Layout({
             <a className="skip" href="#main">
               Skip to content
             </a>
-            <PortalShell navigation={navigation}>{children}</PortalShell>
+            <PortalShell navigation={navigation} privatePortal={registration?.privatePortal}>{children}</PortalShell>
           </Providers>
         </ThemeProvider>
       </body>

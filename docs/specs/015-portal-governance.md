@@ -308,19 +308,19 @@ Milestone A — staff roles and audit log
 - [ ] [backend] `audit.ts` with typed target builders; call `recordAudit` from every action in the Audit list (same transaction; after the gateway outcome for ADR 0014 paths, `failure` on gateway error)
 - [ ] [backend] `GET /v1/admin/audit-log` (filters, cursor, limit) and `GET /v1/admin/audit-log.csv` (same filters, RFC 4180, formula-injection prefix, attachment header)
 - [ ] [backend] Regenerate `packages/sdk` from the contract
-- [ ] [frontend] Middleware and admin shell: allow any staff role into `/admin`; sidebar shows only the sections the role may use; viewers see no edit, approve, revoke or publish controls; product owners see edit controls only on their products and their access requests
-- [ ] [frontend] **Admin → Staff**: list (email, role, products), add by email with role and product picker, change role, remove; last-admin 409 message "One portal admin must remain"
-- [ ] [frontend] **Admin → Audit log**: table (time UTC, actor, action, target, result), filters actor / action / date range, cursor paging, **Export CSV** using the same filters
+- [x] [frontend] Middleware and admin shell: allow any staff role into `/admin`; sidebar shows only the sections the role may use; viewers see no edit, approve, revoke or publish controls; product owners see edit controls only on their products and their access requests
+- [x] [frontend] **Admin → Staff**: list (email, role, products), add by email with role and product picker, change role, remove; last-admin 409 message "One portal admin must remain"
+- [x] [frontend] **Admin → Audit log**: table (time UTC, actor, action, target, result), filters actor / action / date range, cursor paging, **Export CSV** using the same filters
 Milestone B — registration and private portal
 - [ ] [backend] Registration settings `GET/PUT /v1/admin/settings/registration` (domain normalise/dedupe) and public `GET /v1/registration`
 - [ ] [backend] Sign-up preHandler on `/api/auth/sign-up/email`: required Company/Use case (400 with pointers), allowed domains case-insensitive (403 `email-domain-not-allowed`, no list); same domain check on `POST /v1/me/email`; Better Auth `additionalFields` and `user.create.before` setting `pending` when approval is on
 - [ ] [backend] Pending guard in `requireUser` (403 `account-pending`, `allowPending` only for `GET/DELETE /v1/me`); `session.create.before` refuses rejected accounts with `ACCOUNT_REJECTED`
 - [ ] [backend] `GET /v1/admin/registrations`, approve (queue `registration-approved` email when SMTP is configured) and reject (delete sessions), 409 `registration-decided`; audited
 - [ ] [backend] `private-portal.ts` `onRequest` allowlist hook (401 for every `/api/v1/*` without an active session except health, setup, registration policy, theme, invitation preview, email confirm, Kong ingest)
-- [ ] [frontend] **Admin → Registration** settings: approval, Company / Use case toggles, private portal, allowed domains; warning when private is on, approval off and no domains
-- [ ] [frontend] **Admin → Sign-ups** queue with company and use case, Approve / Reject
-- [ ] [frontend] Sign-up form fields and errors (missing field, "Sign-up is limited to approved email domains"); `/pending` waiting page; declined message on sign-in
-- [ ] [frontend] Private portal: middleware redirects anonymous visitors to sign-in (keeping sign-in, sign-up, verify, reset, setup reachable); server-side catalog/page/search fetches forward cookies with `cache: 'no-store'`
+- [x] [frontend] **Admin → Registration** settings: approval, Company / Use case toggles, private portal, allowed domains; warning when private is on, approval off and no domains
+- [x] [frontend] **Admin → Sign-ups** queue with company and use case, Approve / Reject
+- [x] [frontend] Sign-up form fields and errors (missing field, "Sign-up is limited to approved email domains"); `/pending` waiting page; declined message on sign-in
+- [x] [frontend] Private portal: middleware redirects anonymous visitors to sign-in (keeping sign-in, sign-up, verify, reset, setup reachable); server-side catalog/page/search fetches forward cookies with `cache: 'no-store'`
 QA
 - [ ] [qa] Integration: role matrix — viewer gets 403 on every admin write and sees every read; product owner on A vs B (criteria 1–3); last-admin 409 including concurrent demotions
 - [ ] [qa] Integration: approval on/off, pending guard on app/team/key/access-request/invitation endpoints, approve (email queued with SMTP), reject (sign-in refused, sessions gone), pre-existing accounts unaffected (criteria 4–5)
@@ -343,6 +343,9 @@ waiting page, a declined alert on sign-in, and an anonymous private-portal redir
 no-permission states, exact copy, keyboard/focus order and 375px card layouts. No new tokens.
 
 ## Build notes  _(backend-developer, frontend-developer)_
+
+- Frontend: added role-aware admin navigation and controls plus Staff, Audit log, Registration and Sign-ups screens; added registration fields, pending/declined account states, and private-portal redirects/cookie-forwarded no-store reads. QA should exercise all three staff roles, the last-admin error, filtered CSV parity, approval decisions, domain errors and anonymous private routes at desktop and 375px widths; portal lint, typecheck and all 487 tests pass.
+- Backend: added fail-closed staff/product authorization, staff and registration administration, private-portal enforcement, account lifecycle controls, immutable audit records with filtered CSV export, and the governance database migration plus generated SDK contract. Server, database and SDK lint, typecheck and package tests pass (400 server tests, 15 database tests and 17 SDK tests); QA should validate role boundaries, last-admin concurrency, pending/rejected sessions, private-route allowlisting and audit coverage through end-to-end flows.
 
 ## Test report  _(qa-tester)_
 Commit tested: `<sha>` · Portal: `<url from worktree-compose env>`

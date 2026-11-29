@@ -115,7 +115,12 @@ export function Profile({
         body: { newEmail: value },
       });
       if (error) {
-        if (error.status === 409)
+        if (error.type.endsWith('/email-domain-not-allowed'))
+          setErrors((p) => ({
+            ...p,
+            email: 'Sign-up is limited to approved email domains.',
+          }));
+        else if (error.status === 409)
           setErrors((p) => ({
             ...p,
             email: "This address can't be used. Choose another one.",

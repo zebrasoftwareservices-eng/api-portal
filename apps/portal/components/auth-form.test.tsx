@@ -127,7 +127,7 @@ describe('account forms', () => {
       await user.click(screen.getByRole('button', { name: 'Sign in' }));
       await waitFor(() =>
         expect(mocks.replace).toHaveBeenCalledWith(
-          exists ? '/dashboard' : '/setup/gateway',
+          exists ? '/admin' : '/setup/gateway',
         ),
       );
       expect(mocks.get.mock.calls).toEqual([

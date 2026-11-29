@@ -56,3 +56,8 @@ it('renders safe footer links and leaves them out of admin and setup', () => {
   rerender(<PortalShell navigation={saved}><p>Setup</p></PortalShell>);
   expect(screen.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument();
 });
+
+it('does not expose navigation links in an anonymous private portal', () => {
+  render(<PortalShell navigation={saved} privatePortal><p>Sign in</p></PortalShell>);
+  expect(screen.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument();
+});

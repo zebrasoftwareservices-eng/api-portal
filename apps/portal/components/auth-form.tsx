@@ -2,22 +2,26 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Card, Input, PasswordInput } from '@portal/ui';
+import { Button, Card, Input, PasswordInput, Textarea } from '@portal/ui';
 import { toast } from '@portal/ui';
 import { waitTime } from './account-shared';
 import { api, auth, retrySeconds } from '../lib/client';
 import { safeNext, signInLink, signUpLink } from '../lib/navigation';
 import { Field, focusInvalid } from './field';
+import { useResource } from './use-resource';
+import type { components } from '@portal/sdk';
 export function AuthForm({
   mode,
   next,
   reset,
   email: invitedEmail = '',
+  declined = false,
 }: {
   mode: 'sign-up' | 'sign-in';
   next?: string;
   reset?: boolean;
   email?: string;
+  declined?: boolean;
 }) {
   const signup = mode === 'sign-up';
   const router = useRouter();
@@ -26,6 +30,8 @@ export function AuthForm({
   const [name, setName] = useState('');
   const [email, setEmail] = useState(invitedEmail);
   const [password, setPassword] = useState('');
+  const [company, setCompany] = useState('');
+  const [useCase, setUseCase] = useState('');
   const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
   // The server-rendered form must not accept a native submission before
@@ -40,7 +46,10 @@ export function AuthForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState('');
   const [duplicate, setDuplicate] = useState(false);
-  function validate(n = name, e = email, p = password) {
+  const registration = useResource<components['schemas']['RegistrationPolicy']>(() =>
+    signup ? api.GET('/v1/registration') : Promise.resolve({ data: undefined }),
+  );
+  function validate(n = name, e = email, p = password, c = company, u = useCase) {
     const result: Record<string, string> = {};
     if (signup && !n.trim()) result.name = 'Enter your name.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
@@ -53,6 +62,10 @@ export function AuthForm({
       result.password = 'Use at least 8 characters.';
     else if (signup && p.length > 128)
       result.password = 'Use 128 characters or fewer.';
+    if (signup && registration.data?.fields?.company && !c.trim())
+      result.company = 'Enter your company.';
+    if (signup && registration.data?.fields?.useCase && !u.trim())
+      result.useCase = 'Tell us what you plan to build.';
     return result;
   }
   const baseLink = signup ? signInLink(next) : signUpLink(next);
@@ -64,6 +77,11 @@ export function AuthForm({
       {reset && (
         <div role="status" className="alert success">
           Your password is changed. Sign in with your new password.
+        </div>
+      )}
+      {!signup && declined && (
+        <div role="alert" className="alert error">
+          Your request to join this portal was declined. If you think this is a mistake, contact the portal's administrators.
         </div>
       )}
       {next?.includes('error=invalid_token') && (
@@ -80,7 +98,7 @@ export function AuthForm({
             : 'Get an API key in under a minute.'}
         </p>
       ) : (
-        next && <p>Sign in to continue.</p>
+        next && <p>Sign in to view this portal.</p>
       )}
       {failure && (
         <div
@@ -114,7 +132,11 @@ export function AuthForm({
           try {
             let seconds = 60;
             const result = signup
-              ? await auth.signUp.email({ name: name.trim(), email, password })
+              ? await auth.signUp.email({
+                  name: name.trim(), email, password,
+                  ...(registration.data?.fields?.company ? { company: company.trim() } : {}),
+                  ...(registration.data?.fields?.useCase ? { useCase: useCase.trim() } : {}),
+                })
               : await auth.signIn.email(
                   { email, password },
                   {
@@ -131,6 +153,8 @@ export function AuthForm({
                   email: 'An account with this email already exists.',
                 });
                 focusInvalid(form.current!);
+              } else if (result.error.code === 'ACCOUNT_REJECTED') {
+                setFailure("Your request to join this portal was declined. If you think this is a mistake, contact the portal's administrators.");
               } else if (result.error.status === 429) {
                 setFailure(
                   `Too many sign-in attempts for this address. Try again in ${waitTime(seconds)}.`,
@@ -146,6 +170,19 @@ export function AuthForm({
                       ?.focus(),
                   0,
                 );
+              } else if (signup && result.error.status === 403) {
+                setErrors({ email: 'Sign-up is limited to approved email domains.' });
+                focusInvalid(form.current!);
+              } else if (signup && result.error.status === 400) {
+                const body = result.error as unknown as { errors?: { pointer?: string }[] };
+                const fieldErrors: Record<string, string> = {};
+                for (const item of body.errors || []) {
+                  if (item.pointer === '/company') fieldErrors.company = 'Enter your company.';
+                  if (item.pointer === '/useCase') fieldErrors.useCase = 'Tell us what you plan to build.';
+                }
+                setErrors(fieldErrors);
+                if (fieldErrors.company || fieldErrors.useCase) focusInvalid(form.current!);
+                else setFailure("We couldn't create your account. Try again.");
               } else
                 setFailure(
                   signup
@@ -161,6 +198,9 @@ export function AuthForm({
               if (!next && !signup) {
                 // Better Auth's sign-in response omits the portal role.
                 const { data: user } = await api.GET('/v1/me');
+                if (user?.role && user.role !== 'developer') {
+                  destination = '/admin';
+                }
                 if (user?.role === 'admin') {
                   const { data } = await api.GET('/v1/admin/gateways');
                   if (data && !data.items.length)
@@ -239,6 +279,17 @@ export function AuthForm({
               </>
             )}
           </Field>
+          {signup && (registration.data?.fields?.company || errors.company) && (
+            <Field label="Company" error={errors.company}>
+              {(props) => <Input {...props} autoComplete="organization" maxLength={200} required value={company} onChange={(e) => setCompany(e.target.value)} />}
+            </Field>
+          )}
+          {signup && (registration.data?.fields?.useCase || errors.useCase) && (
+            <Field label="Use case" error={errors.useCase} hint="Tell us what you plan to build.">
+              {(props) => <><Textarea {...props} rows={3} maxLength={1000} required value={useCase} onChange={(e) => setUseCase(e.target.value)} /><span className="muted" aria-live={useCase.length >= 900 ? 'polite' : 'off'}>{useCase.length} / 1000</span></>}
+            </Field>
+          )}
+          {signup && registration.data?.approvalRequired && <p className="muted">ⓘ New accounts are reviewed before they can get API keys.</p>}
           {!signup && (
             <a
               href={`/forgot-password${/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? `?email=${encodeURIComponent(email)}` : ''}`}

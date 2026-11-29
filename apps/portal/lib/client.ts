@@ -54,7 +54,10 @@ api.use({
         !problem.type?.endsWith('/team-role-forbidden') &&
         !problem.type?.endsWith('/admin-assigned-only')
       )
-        window.location.assign('/not-found');
+        if (problem.type?.endsWith('/forbidden') && schemaPath.startsWith('/v1/admin/')) {
+          toast.error("You don't have permission to do that. Your role may have changed — the page has been refreshed.");
+          setTimeout(() => window.location.reload(), 0);
+        } else window.location.assign('/not-found');
     }
     if (response.status === 429)
       toast.error('Too many requests. Wait a moment and try again.');
