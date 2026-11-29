@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: uat   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -330,6 +330,8 @@ QA
 - [x] [backend] Fix: Audit log key entries show the credential ID instead of app, team and key prefix
 - [x] [frontend] Fix: Audit log Export CSV button always fails with an error toast
 - [x] [frontend] Fix: Spec 015 admin landing and sidebar changes break existing e2e journeys
+- [ ] [backend] Fix: Audit log has no key.create entry for the key issued when an app is created or a product subscribed
+- [ ] [frontend] Fix: Staff dialogs do not take focus or close on Escape; keyboard users can open two dialogs
 ## UX  _(ui-designer)_
 Design: [`docs/design/015-portal-governance.md`](../design/015-portal-governance.md). Four new admin
 screens — **Staff** (table + add/change/remove dialogs, product picker, "One portal admin must
@@ -387,9 +389,26 @@ Long notes go in `docs/specs/log/015.md`, not here.
 - [ ] Minor: viewers can read `GET /v1/admin/registrations` (contract says Portal admin), exposing sign-up emails, company and use case
 - [ ] Minor: `POST /v1/admin/gateways/test` is audited as `gateway.create` though nothing changed (`it.fails` in `governance-qa.test.ts`)
 - [ ] Minor: tracing settings changes (`/v1/admin/tracing`) write no audit entry; the audit matcher looks for `/settings/tracing`
+- [ ] Audit log has no key.create entry for the key issued when an app is created or a product subscribed (major)
+- [ ] Staff dialogs do not take focus or close on Escape; keyboard users can open two dialogs (major)
+- [ ] Minor: private portal on, anonymous `/llms.txt` shows the body `[object Object]` (401) instead of a sign-in redirect or a plain message; nothing leaks
+- [ ] Minor: audit targets for sign-up approve/reject show the account's UUID, not its email, and registration settings entries show `/api/v1/admin/settings/registration`
+- [ ] Minor: viewer's Admin overview says "Review requests for products you own." though a viewer owns none and cannot review
 ## User testing  _(user-tester)_
 | User story | Result | Evidence |
 | --- | --- | --- |
+| 1 Staff roles, list, last admin | pass | Staff list shows email, role, "Payments 808c…" for the product owner; `/v1/me` role changed on next request; self-downgrade: "One portal admin must remain. Make someone else a portal admin first." |
+| 2 Product owner scope | pass | Own product: "Saved Payments 808c…"; other product: "You can view this product. Only its product owners and portal admins can change it."; Staff/Gateways/Theme/Audit: "You don't have access to this page"; server 403 "You do not own this product." |
+| 3 Viewer read-only | pass | "You have view-only access. Ask a portal admin if you need to make changes."; no edit/approve/revoke controls; writes 403 |
+| 4 Pending sign-up | pass | `/pending`: "Your account is waiting for approval"; app and team create 403 `account-pending`; earlier account still `active` |
+| 5 Approve / reject | pass | Approved dev lands on "My apps"; rejected sign-in: "Your request to join this portal was declined…"; queue "Pending (0)" (SMTP not configured, no email checked) |
+| 6 Company / Use case | pass | Empty company: "⚠ Enter your company."; queue shows "Acme UAT" / "Testing payments" |
+| 7 Private portal | pass | `/`, `/apis`, product, API, search → `/sign-in?next=…`; `/v1/apis`, products, pages, search 401; sign-up and reset reachable (minor: `/llms.txt` body `[object Object]`) |
+| 8 Allowed domains | pass | `dev@other.org`: "⚠ Sign-up is limited to approved email domains."; `UAT-Dev1@Example.COM` accepted into the queue |
+| 9 Audit entries | fail | `key.revoke` target "key …4LjY · app UAT audit app · team Personal", but no `key.create` for the key issued with the app ("No entries match these filters") |
+| 10 Filters + CSV | pass | `?actor=admin%40example.com&action=staff.role.set&from=2026-11-29`: 2 rows; `audit-log.csv` downloads the same 2 rows and columns; PO/viewer 403 |
+| Mobile 390px | pass | Staff and Audit log as cards, no horizontal scroll |
+| Keyboard | fail | Change role opens with focus left behind the overlay; Escape doesn't close; two dialogs open (`staff-dialog-keyboard-fail.png`) |
 
 One row per user-visible criterion. Evidence is a short quote of what was on the screen.
 Name an image only for an open failure. On a retest, change only the failed rows.
@@ -425,3 +444,13 @@ return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
   - create when the Linear limit allows
   - verified fixed at `07e670a`; do not create
   - body: Full e2e run (pnpm test:e2e against the worktree stack, commit 2b6c108) has existing journeys failing after spec 015's admin-shell changes: staff sign-in now lands on /admin (new Admin overview) instead of /dashboard, /admin no longer redirects to /admin/gateways, the sidebar gained Overview and renamed Requests to Access requests, and developers now get a 404 on /admin/insights instead of the in-page no-access state.  Failing because of 015 (either update the test to the 015 design or fix the regression): - account-security.test.ts 007 M2 one admin navigation (1280px and 390px): no 'Admin section' navigation - admin-sidebar-shell.test.ts 024 AC 1–3: /admin stays on the overview, expected /admin/gateways - journeys.ts JSO-176/177/184 and JSO-219 (sign-in): admin sign-in lands on /admin, expected /dashboard - create-app-products.test.ts 023 AC1–9: lands on Admin overview - usage.test.ts 011: developer sees 404, not 'You don't have access to Insights' - unified-journey.test.ts 019 AC1: Main navigation links differ  Probably not 015 (environment or already failing on main; recheck after the fix): setup-gateways JSO-399/405/406, reference-snippets Node.js POST (fails in main CI), gateway.ts sample seed (spawnSync docker ENOBUFS), unified-journey JSO-189 outage, versions 012 (admin POST /v1/apps gets admin-not-developer).  Evidence: test-results/*/error-context.md from the run; scratchpad log.
+- **Bug** — Bug: Audit log has no key.create entry for the key issued when an app is created or a product subscribed (major)
+  - parent: JSO-243
+  - priority: high
+  - create when the Linear limit allows
+  - body: Steps: 1) Sign in as a developer (uat-dev1@example.com). 2) My apps → Create app → enter "UAT audit app", tick Sample HTTP API → Create app and get key. A key (…4LjY) is shown. 3) Sign in as admin@example.com → Admin → Audit log → Action: key.create. Expected (AC 9): one key.create entry for the issued key, target "key …4LjY · app UAT audit app · team Personal". Actual: "No entries match these filters". Only app.create (target "UAT audit app") is logged. A later key from the app's separate Create key action is logged as key.create, so only the first key, issued with the app (and on Subscribe to a product, e.g. QA's "Payments subscription"), is missing. An auditor cannot find when the first key of most apps was issued. Screen: 1280x900 desktop, http://localhost:3010, commit 91f9d82.
+- **Bug** — Bug: Staff dialogs do not take focus or close on Escape; keyboard users can open two dialogs (major)
+  - parent: JSO-243
+  - priority: high
+  - create when the Linear limit allows
+  - body: Steps (keyboard only): 1) Sign in as admin@example.com, open Admin → Staff at 1280x900. 2) Tab to "Change role" on a staff row and press Enter. 3) Press Escape. 4) Press Tab. Expected (design 015, Staff keyboard/focus order): focus moves into the dialog, Tab stays inside it, Escape closes it and returns focus to the trigger. Actual: the Change role dialog opens but focus stays on the trigger behind the overlay; Escape does nothing; Tab moves on to the page's Remove button behind the overlay, and Enter there opens a second (Remove) dialog on top, so two dialogs are open. Add staff member does focus Email, but Escape does not close it and Tab leaves the dialog after its last button. The same Escape test on the account menu closes it, so the keypress reaches the page. Screen: 1280x900 desktop, http://localhost:3010, commit 91f9d82. Image: staff-dialog-keyboard-fail.png (Change role open, focus ring on the Remove button behind it).
