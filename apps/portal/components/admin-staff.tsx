@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 import { useMemo, useState } from 'react';
-import { Button, Card, Input, PageHeader, SelectField, Table, toast } from '@portal/ui';
+import { AlertDialog, Button, Dialog, Input, PageHeader, SelectField, Table, toast } from '@portal/ui';
 import { api, networkProblem } from '../lib/client';
 import type { Problem } from '../lib/types';
 import { usePortal } from './providers';
@@ -17,6 +17,14 @@ type Staff = {
   products: { id: string; name: string }[];
 };
 type Product = { id: string; name: string };
+
+/** The element that opened a dialog; Radix only returns focus to a Dialog.Trigger, so restore it ourselves. */
+function useReturnFocus() {
+  const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null));
+  return (event: Event) => {
+    if (opener?.isConnected) { event.preventDefault(); opener.focus(); }
+  };
+}
 
 const roleRank = { admin: 0, 'product-owner': 1, viewer: 2 } as const;
 
@@ -87,6 +95,7 @@ function StaffEditor({ staff, products, onClose, onSaved }: { staff?: Staff; pro
   const [problem, setProblem] = useState<Problem>();
   const [pending, setPending] = useState(false);
   const [validation, setValidation] = useState('');
+  const returnFocus = useReturnFocus();
   async function submit() {
     if (!staff && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setValidation('Enter an email address.');
     if (role === 'product-owner' && !productIds.length) return setValidation('Pick at least one product.');
@@ -101,22 +110,32 @@ function StaffEditor({ staff, products, onClose, onSaved }: { staff?: Staff; pro
     } catch { setProblem(networkProblem()); } finally { setPending(false); }
   }
   return (
-    <div className="modal-backdrop" role="presentation">
-      <Card className="governance-dialog stack" role="dialog" aria-modal="true" aria-labelledby="staff-editor-title">
-        <h2 id="staff-editor-title">{staff ? `Change role for ${staff.email}` : 'Add staff member'}</h2>
-        {(problem || validation) && <div className="alert error" role="alert">{validation || errorMessage(problem)}</div>}
-        {!staff && <label>Email<Input autoFocus type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /><span className="muted">The person must already have a portal account.</span></label>}
-        <label>Role<SelectField value={role} onChange={(e) => setRole(e.target.value as Staff['role'])}><option value="viewer">Viewer — view only</option><option value="product-owner">Product owner</option><option value="admin">Portal admin</option></SelectField></label>
-        {role === 'product-owner' && <fieldset><legend>Products</legend><Input aria-label="Search products" placeholder="Search products…" value={productSearch} onChange={(e) => setProductSearch(e.target.value)} /><p className="muted">{productIds.length} selected</p><div className="picker-list">{products.filter((product) => product.name.toLowerCase().includes(productSearch.toLowerCase())).map((product) => <label key={product.id}><input type="checkbox" checked={productIds.includes(product.id)} onChange={(e) => setProductIds((ids) => e.target.checked ? [...ids, product.id] : ids.filter((id) => id !== product.id))} /> {product.name}</label>)}</div></fieldset>}
-        <div className="actions"><Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={() => void submit()} disabled={pending}>{pending ? 'Saving…' : staff ? 'Save role' : 'Add staff member'}</Button></div>
-      </Card>
-    </div>
+    <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay" />
+        <Dialog.Content
+          className="dialog governance-dialog stack"
+          aria-describedby={undefined}
+          onEscapeKeyDown={(e) => { if (pending) e.preventDefault(); }}
+          onCloseAutoFocus={returnFocus}
+          onPointerDownOutside={(e) => { if (pending) e.preventDefault(); }}
+        >
+          <Dialog.Title>{staff ? `Change role for ${staff.email}` : 'Add staff member'}</Dialog.Title>
+          {(problem || validation) && <div className="alert error" role="alert">{validation || errorMessage(problem)}</div>}
+          {!staff && <label>Email<Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /><span className="muted">The person must already have a portal account.</span></label>}
+          <label>Role<SelectField value={role} onChange={(e) => setRole(e.target.value as Staff['role'])}><option value="viewer">Viewer — view only</option><option value="product-owner">Product owner</option><option value="admin">Portal admin</option></SelectField></label>
+          {role === 'product-owner' && <fieldset><legend>Products</legend><Input aria-label="Search products" placeholder="Search products…" value={productSearch} onChange={(e) => setProductSearch(e.target.value)} /><p className="muted">{productIds.length} selected</p><div className="picker-list">{products.filter((product) => product.name.toLowerCase().includes(productSearch.toLowerCase())).map((product) => <label key={product.id}><input type="checkbox" checked={productIds.includes(product.id)} onChange={(e) => setProductIds((ids) => e.target.checked ? [...ids, product.id] : ids.filter((id) => id !== product.id))} /> {product.name}</label>)}</div></fieldset>}
+          <div className="actions"><Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={() => void submit()} disabled={pending}>{pending ? 'Saving…' : staff ? 'Save role' : 'Add staff member'}</Button></div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
 function RemoveStaff({ staff, own, onClose, onRemoved }: { staff: Staff; own: boolean; onClose: () => void; onRemoved: () => Promise<void> }) {
   const [problem, setProblem] = useState<Problem>();
   const [pending, setPending] = useState(false);
+  const returnFocus = useReturnFocus();
   async function remove() {
     setPending(true);
     try {
@@ -125,7 +144,24 @@ function RemoveStaff({ staff, own, onClose, onRemoved }: { staff: Staff; own: bo
       else { toast.success(`Removed ${staff.email} from staff`); await onRemoved(); }
     } catch { setProblem(networkProblem()); } finally { setPending(false); }
   }
-  return <div className="modal-backdrop"><Card className="governance-dialog stack" role="alertdialog" aria-modal="true"><h2>Remove {staff.email} from staff?</h2><p>They keep their portal account but lose access to the admin area. Their product assignments are removed.</p>{own && <p>You will lose access to this page.</p>}{problem && <div role="alert" className="alert error">{errorMessage(problem)}</div>}<div className="actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="destructive" disabled={pending} onClick={() => void remove()}>{pending ? 'Removing…' : 'Remove from staff'}</Button></div></Card></div>;
+  return (
+    <AlertDialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="overlay" />
+        <AlertDialog.Content
+          className="dialog governance-dialog stack"
+          onEscapeKeyDown={(e) => { if (pending) e.preventDefault(); }}
+          onCloseAutoFocus={returnFocus}
+        >
+          <AlertDialog.Title>Remove {staff.email} from staff?</AlertDialog.Title>
+          <AlertDialog.Description>They keep their portal account but lose access to the admin area. Their product assignments are removed.</AlertDialog.Description>
+          {own && <p>You will lose access to this page.</p>}
+          {problem && <div role="alert" className="alert error">{errorMessage(problem)}</div>}
+          <div className="actions"><AlertDialog.Cancel asChild><Button variant="secondary" disabled={pending}>Cancel</Button></AlertDialog.Cancel><Button variant="destructive" disabled={pending} onClick={() => void remove()}>{pending ? 'Removing…' : 'Remove from staff'}</Button></div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
 }
 
 function roleLabel(role: Staff['role']) { return role === 'admin' ? 'Portal admin' : role === 'product-owner' ? 'Product owner' : 'Viewer'; }
