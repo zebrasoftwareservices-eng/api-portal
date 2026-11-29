@@ -99,6 +99,13 @@
       "when": 1795473257558,
       "tag": "0013_flashy_excalibur",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795920127906,
+      "tag": "0014_square_earthquake",
+      "breakpoints": true
     }
   ]
 }

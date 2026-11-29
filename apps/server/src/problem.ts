@@ -69,6 +69,13 @@ function titles() {
     'gateway-service-already-linked':
       'This service already has a published API',
     'admin-not-developer': 'A portal admin is not a developer',
+    'account-pending': 'Registration pending',
+    'email-domain-not-allowed': 'Sign-up is limited to approved email domains',
+    'last-portal-admin': 'One portal admin must remain',
+    'already-staff': 'Already staff',
+    'account-not-active': 'Account is not active',
+    'account-not-found': 'Account not found',
+    'registration-decided': 'Registration already decided',
     'page-slug-taken': 'Page URL already in use',
   });
 }

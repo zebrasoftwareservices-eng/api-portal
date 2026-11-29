@@ -314,12 +314,12 @@ export async function registerTheme(server: FastifyInstance, db: Database, auth:
   });
 
   server.get('/api/v1/admin/theme', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     return adminView(await loadTheme(db, request.log));
   });
 
   server.put('/api/v1/admin/theme', { bodyLimit: BODY_LIMIT }, async (request) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     const parsed = await parseThemeWrite(request.body, 'save');
     if (parsed.errors.length || !parsed.theme) validation(parsed.errors);
     await writeTheme(
@@ -333,7 +333,7 @@ export async function registerTheme(server: FastifyInstance, db: Database, auth:
   });
 
   server.delete('/api/v1/admin/theme', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     await db.transaction(async (tx) => {
       await tx.delete(themeAssets);
       await tx.delete(themeSettings);
@@ -342,7 +342,7 @@ export async function registerTheme(server: FastifyInstance, db: Database, auth:
   });
 
   server.get('/api/v1/admin/theme/export', async (request, reply) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const theme = await loadTheme(db, request.log);
     const logo = theme.logo ? await assetBytes(db, 'logo') : null;
     const favicon = theme.favicon ? await assetBytes(db, 'favicon') : null;
@@ -372,7 +372,7 @@ export async function registerTheme(server: FastifyInstance, db: Database, auth:
       '/api/v1/admin/theme/import',
       { bodyLimit: BODY_LIMIT },
       async (request) => {
-        const admin = await requireUser(auth, request, true);
+        const admin = await requireUser(auth, request);
         if (typeof request.body !== 'string')
           throw new Problem(400, 'validation', 'The file is not valid JSON');
         let document: unknown;

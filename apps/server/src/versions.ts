@@ -88,7 +88,7 @@ export function registerVersions(
   server.put<{ Params: { slug: string } }>(
     '/api/v1/admin/apis/:slug/latest-version',
     async (req) => {
-      await requireUser(auth, req, true);
+      await requireUser(auth, req);
       const input = z.strictObject({ version: versionName }).parse(req.body);
       const result = await db.execute(
         sql`update apis set latest_version_id = v.id, updated_at = now() from api_versions v where apis.slug = ${req.params.slug} and v.api_id = apis.id and v.version = ${input.version} returning apis.id`,
@@ -101,7 +101,7 @@ export function registerVersions(
     '/api/v1/admin/apis/:slug/versions',
     { bodyLimit: 6 * 1024 * 1024 },
     async (req, reply) => {
-      const user = await requireUser(auth, req, true);
+      const user = await requireUser(auth, req);
       const input = z
         .strictObject({
           spec: specSchema,

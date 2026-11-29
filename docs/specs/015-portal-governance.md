@@ -300,23 +300,23 @@ still goes through the existing idempotent, tagged revoke path; only an audit ro
 
 ### Tasks
 Milestone A — staff roles and audit log
-- [ ] [backend] Migration: widen `user_role_check`; add `account_status`, `company`, `use_case`, `status_decided_at`, `status_decided_by` to `user`; add `product_owners`, `audit_events`, and the five `account_settings` columns (generate with `pnpm --filter @portal/db exec drizzle-kit generate`); migration test that existing users become `active`
-- [ ] [backend] `staff-access.ts`: `staffPolicy` preHandler with `read|product|admin` route config failing closed to `admin`; `requireProductWrite`; replace all `requireUser(…, true)` call sites; unit test that every `/v1/admin/*` route declares a policy
-- [ ] [backend] Product-owner scoping on product PATCH, plan writes, product access grant/revoke and access-request approve/reject (product from the request's plan); create/delete product stays admin-only
-- [ ] [backend] `requireDeveloper` refuses `admin`, `product-owner` and `viewer`; `GET /v1/me` returns `role`, `accountStatus`, `ownedProductIds`
-- [ ] [backend] Staff endpoints (`GET/POST /v1/admin/staff`, `PUT/DELETE /v1/admin/staff/{userId}`) with row-locked last-admin 409, `already-staff`, `account-not-active`, `account-not-found`
-- [ ] [backend] `audit.ts` with typed target builders; call `recordAudit` from every action in the Audit list (same transaction; after the gateway outcome for ADR 0014 paths, `failure` on gateway error)
-- [ ] [backend] `GET /v1/admin/audit-log` (filters, cursor, limit) and `GET /v1/admin/audit-log.csv` (same filters, RFC 4180, formula-injection prefix, attachment header)
-- [ ] [backend] Regenerate `packages/sdk` from the contract
+- [x] [backend] Migration: widen `user_role_check`; add `account_status`, `company`, `use_case`, `status_decided_at`, `status_decided_by` to `user`; add `product_owners`, `audit_events`, and the five `account_settings` columns (generate with `pnpm --filter @portal/db exec drizzle-kit generate`); migration test that existing users become `active`
+- [x] [backend] `staff-access.ts`: `staffPolicy` preHandler with `read|product|admin` route config failing closed to `admin`; `requireProductWrite`; replace all `requireUser(…, true)` call sites; unit test that every `/v1/admin/*` route declares a policy
+- [x] [backend] Product-owner scoping on product PATCH, plan writes, product access grant/revoke and access-request approve/reject (product from the request's plan); create/delete product stays admin-only
+- [x] [backend] `requireDeveloper` refuses `admin`, `product-owner` and `viewer`; `GET /v1/me` returns `role`, `accountStatus`, `ownedProductIds`
+- [x] [backend] Staff endpoints (`GET/POST /v1/admin/staff`, `PUT/DELETE /v1/admin/staff/{userId}`) with row-locked last-admin 409, `already-staff`, `account-not-active`, `account-not-found`
+- [x] [backend] `audit.ts` with typed target builders; call `recordAudit` from every action in the Audit list (same transaction; after the gateway outcome for ADR 0014 paths, `failure` on gateway error)
+- [x] [backend] `GET /v1/admin/audit-log` (filters, cursor, limit) and `GET /v1/admin/audit-log.csv` (same filters, RFC 4180, formula-injection prefix, attachment header)
+- [x] [backend] Regenerate `packages/sdk` from the contract
 - [x] [frontend] Middleware and admin shell: allow any staff role into `/admin`; sidebar shows only the sections the role may use; viewers see no edit, approve, revoke or publish controls; product owners see edit controls only on their products and their access requests
 - [x] [frontend] **Admin → Staff**: list (email, role, products), add by email with role and product picker, change role, remove; last-admin 409 message "One portal admin must remain"
 - [x] [frontend] **Admin → Audit log**: table (time UTC, actor, action, target, result), filters actor / action / date range, cursor paging, **Export CSV** using the same filters
 Milestone B — registration and private portal
-- [ ] [backend] Registration settings `GET/PUT /v1/admin/settings/registration` (domain normalise/dedupe) and public `GET /v1/registration`
-- [ ] [backend] Sign-up preHandler on `/api/auth/sign-up/email`: required Company/Use case (400 with pointers), allowed domains case-insensitive (403 `email-domain-not-allowed`, no list); same domain check on `POST /v1/me/email`; Better Auth `additionalFields` and `user.create.before` setting `pending` when approval is on
-- [ ] [backend] Pending guard in `requireUser` (403 `account-pending`, `allowPending` only for `GET/DELETE /v1/me`); `session.create.before` refuses rejected accounts with `ACCOUNT_REJECTED`
-- [ ] [backend] `GET /v1/admin/registrations`, approve (queue `registration-approved` email when SMTP is configured) and reject (delete sessions), 409 `registration-decided`; audited
-- [ ] [backend] `private-portal.ts` `onRequest` allowlist hook (401 for every `/api/v1/*` without an active session except health, setup, registration policy, theme, invitation preview, email confirm, Kong ingest)
+- [x] [backend] Registration settings `GET/PUT /v1/admin/settings/registration` (domain normalise/dedupe) and public `GET /v1/registration`
+- [x] [backend] Sign-up preHandler on `/api/auth/sign-up/email`: required Company/Use case (400 with pointers), allowed domains case-insensitive (403 `email-domain-not-allowed`, no list); same domain check on `POST /v1/me/email`; Better Auth `additionalFields` and `user.create.before` setting `pending` when approval is on
+- [x] [backend] Pending guard in `requireUser` (403 `account-pending`, `allowPending` only for `GET/DELETE /v1/me`); `session.create.before` refuses rejected accounts with `ACCOUNT_REJECTED`
+- [x] [backend] `GET /v1/admin/registrations`, approve (queue `registration-approved` email when SMTP is configured) and reject (delete sessions), 409 `registration-decided`; audited
+- [x] [backend] `private-portal.ts` `onRequest` allowlist hook (401 for every `/api/v1/*` without an active session except health, setup, registration policy, theme, invitation preview, email confirm, Kong ingest)
 - [x] [frontend] **Admin → Registration** settings: approval, Company / Use case toggles, private portal, allowed domains; warning when private is on, approval off and no domains
 - [x] [frontend] **Admin → Sign-ups** queue with company and use case, Approve / Reject
 - [x] [frontend] Sign-up form fields and errors (missing field, "Sign-up is limited to approved email domains"); `/pending` waiting page; declined message on sign-in

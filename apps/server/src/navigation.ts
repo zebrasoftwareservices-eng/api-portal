@@ -224,12 +224,12 @@ export async function registerNavigation(server: FastifyInstance, db: Database, 
   });
 
   server.get('/api/v1/admin/navigation', privateNoStore, async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     return adminView(db, request.log);
   });
 
   server.put('/api/v1/admin/navigation', privateNoStore, async (request) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     const saved = saveNavigation.parse(request.body);
     validateBuiltins(saved);
     await db.transaction(async (tx) => {
@@ -246,7 +246,7 @@ export async function registerNavigation(server: FastifyInstance, db: Database, 
   });
 
   server.delete('/api/v1/admin/navigation', privateNoStore, async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     await db.delete(navigationSettings).where(eq(navigationSettings.id, 1));
     return adminView(db, request.log);
   });

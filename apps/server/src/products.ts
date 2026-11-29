@@ -190,7 +190,7 @@ export function registerProducts(
     return detail(db, row, viewer);
   });
   server.post('/api/v1/admin/products', async (request, reply) => {
-    const user = await requireUser(auth, request, true);
+    const user = await requireUser(auth, request);
     const input = z
       .strictObject({ ...productFields, slug: slug.optional() })
       .parse(request.body);
@@ -237,7 +237,7 @@ export function registerProducts(
       .send(await detail(db, row));
   });
   server.patch('/api/v1/admin/products/:productId', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { productId } = params.parse(request.params);
     const input = z
       .strictObject(productFields)
@@ -299,7 +299,7 @@ export function registerProducts(
     return detail(db, row);
   });
   const savePlan = async (request: FastifyRequest, update: boolean) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const { productId, planId } = params
       .extend({ planId: z.uuid().optional() })
       .parse(request.params);

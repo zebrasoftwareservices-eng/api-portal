@@ -84,11 +84,11 @@ export function registerAdminSettings(
     };
   };
   server.get('/api/v1/admin/settings/mail', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     return mailView();
   });
   server.put('/api/v1/admin/settings/mail', async (request) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     const input = mailSchema.parse(request.body);
     await db.transaction(async (tx) => {
       const [old] = await tx
@@ -117,7 +117,7 @@ export function registerAdminSettings(
     return mailView();
   });
   server.delete('/api/v1/admin/settings/mail', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     await db.transaction(async (tx) => {
       await tx
         .select()
@@ -134,7 +134,7 @@ export function registerAdminSettings(
     return mailView();
   });
   server.post('/api/v1/admin/settings/mail/test', async (request) => {
-    const admin = await requireUser(auth, request, true);
+    const admin = await requireUser(auth, request);
     const { to } = z
       .strictObject({ to: z.email().max(254) })
       .parse(request.body);
@@ -156,11 +156,11 @@ export function registerAdminSettings(
     return { to, source: view.source };
   });
   server.get('/api/v1/admin/settings/accounts', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     return accountsView();
   });
   server.put('/api/v1/admin/settings/accounts', async (request) => {
-    await requireUser(auth, request, true);
+    await requireUser(auth, request);
     const input = accountsSchema.parse(request.body);
     await db.transaction(async (tx) => {
       await tx

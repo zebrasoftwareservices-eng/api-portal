@@ -4,7 +4,7 @@ import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { uuidv7 } from 'uuidv7';
-import { schema, user, type Database } from '@portal/db';
+import { accountSettings, schema, user, type Database } from '@portal/db';
 import type { Config } from './config.js';
 import type { FastifyRequest } from 'fastify';
 import { mailQueue, type EnqueueMail } from './mail/queue.js';
@@ -27,7 +27,7 @@ export function createAuth(
           after: async (created) => {
             await db.transaction((tx) => ensurePersonalTeam(tx, created.id));
           },
-          before: async () => {
+          before: async (candidate) => {
             const [admin] = await db
               .select({ id: user.id })
               .from(user)
@@ -37,6 +37,28 @@ export function createAuth(
               throw new APIError('FORBIDDEN', {
                 message:
                   'Create the first administrator through setup before signing up.',
+              });
+            const [settings] = await db.select().from(accountSettings);
+            return {
+              data: {
+                ...candidate,
+                accountStatus: settings?.requireApproval ? 'pending' : 'active',
+              },
+            };
+          },
+        },
+      },
+      session: {
+        create: {
+          before: async (candidate) => {
+            const [account] = await db
+              .select({ accountStatus: user.accountStatus })
+              .from(user)
+              .where(eq(user.id, candidate.userId));
+            if (account?.accountStatus === 'rejected')
+              throw new APIError('FORBIDDEN', {
+                code: 'ACCOUNT_REJECTED',
+                message: 'This registration was declined.',
               });
           },
         },
@@ -86,6 +108,14 @@ export function createAuth(
           defaultValue: 'developer',
           input: false,
         },
+        accountStatus: {
+          type: 'string',
+          required: true,
+          defaultValue: 'active',
+          input: false,
+        },
+        company: { type: 'string', required: false, input: true },
+        useCase: { type: 'string', required: false, input: true },
       },
     },
     advanced: { database: { generateId: () => uuidv7() } },
@@ -103,19 +133,22 @@ export function headersFor(request: FastifyRequest) {
 export async function requireUser(
   auth: Auth,
   request: FastifyRequest,
-  admin = false,
+  options: { allowPending?: boolean } = {},
 ) {
   const session = await auth.api.getSession({ headers: headersFor(request) });
   if (!session)
     throw new Problem(401, 'unauthenticated', 'Sign in to continue.');
-  if (admin && session.user.role !== 'admin')
-    throw new Problem(403, 'forbidden', 'Administrator access is required.');
+  if (
+    (session.user as { accountStatus?: string }).accountStatus === 'pending' &&
+    !options.allowPending
+  )
+    throw new Problem(403, 'account-pending', 'Your registration is waiting for approval.');
   return session.user;
 }
 // A portal admin is an operator, not a developer (ADR 0017). Call this
 // immediately after requireUser, before any other check or write.
 export function requireDeveloper(user: { role: string }) {
-  if (user.role === 'admin')
+  if (user.role !== 'developer')
     throw new Problem(
       403,
       'admin-not-developer',

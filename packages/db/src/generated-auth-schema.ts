@@ -9,6 +9,7 @@ import {
   uuid,
   check,
   index,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 export const user = pgTable(
@@ -27,8 +28,25 @@ export const user = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
     role: text('role').default('developer').notNull(),
+    accountStatus: text('account_status').default('active').notNull(),
+    company: text('company'),
+    useCase: text('use_case'),
+    statusDecidedAt: timestamp('status_decided_at', { withTimezone: true }),
+    statusDecidedBy: uuid('status_decided_by').references((): AnyPgColumn => user.id, {
+      onDelete: 'set null',
+    }),
   },
-  (t) => [check('user_role_check', sql`${t.role} in ('developer', 'admin')`)],
+  (t) => [
+    check(
+      'user_role_check',
+      sql`${t.role} in ('developer', 'admin', 'product-owner', 'viewer')`,
+    ),
+    check(
+      'user_account_status_check',
+      sql`${t.accountStatus} in ('active', 'pending', 'rejected')`,
+    ),
+    index('user_account_status_idx').on(t.accountStatus, t.createdAt),
+  ],
 );
 
 export const session = pgTable(
