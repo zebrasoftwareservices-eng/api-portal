@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: designed   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -329,7 +329,18 @@ QA
 - [ ] [qa] Playwright e2e: admin assigns product owner and viewer and each sees the right controls; approval flow from sign-up to waiting page to approved developer area; private portal redirect; audit log filter and Export CSV; quickstart still works with all settings off
 
 ## UX  _(ui-designer)_
-Summary + link to `docs/design/015-*.md`
+Design: [`docs/design/015-portal-governance.md`](../design/015-portal-governance.md). Four new admin
+screens — **Staff** (table + add/change/remove dialogs, product picker, "One portal admin must
+remain" on 409), **Settings → Registration** (approval, Company/Use case, private portal, allowed
+domains chips, live warning when private is on with no approval or domains), **Sign-ups** (Pending /
+Declined tabs, Approve / Reject with confirm) and **Audit log** (actor/action/date filters in the URL,
+Load more paging, Export CSV with the same filters). Every admin screen hides controls by role via
+`useStaffAccess()` from `/v1/me`, shows a role badge, a view-only banner for viewers and a read-only
+notice on products a product owner doesn't own; a shared no-permission state handles direct URLs and
+late 403s. Developer side: Company/Use case fields and the domain message on sign-up, a `/pending`
+waiting page, a declined alert on sign-in, and an anonymous private-portal redirect to
+`/sign-in?next=` with a bare header. Each screen lists loading, empty, error, success and
+no-permission states, exact copy, keyboard/focus order and 375px card layouts. No new tokens.
 
 ## Build notes  _(backend-developer, frontend-developer)_
 
