@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: uat   # draft → ready → designed → building → testing → uat → review → approved → done
+status: review   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -405,10 +405,10 @@ Long notes go in `docs/specs/log/015.md`, not here.
 | 6 Company / Use case | pass | Empty company: "⚠ Enter your company."; queue shows "Acme UAT" / "Testing payments" |
 | 7 Private portal | pass | `/`, `/apis`, product, API, search → `/sign-in?next=…`; `/v1/apis`, products, pages, search 401; sign-up and reset reachable (minor: `/llms.txt` body `[object Object]`) |
 | 8 Allowed domains | pass | `dev@other.org`: "⚠ Sign-up is limited to approved email domains."; `UAT-Dev1@Example.COM` accepted into the queue |
-| 9 Audit entries | fail | `key.revoke` target "key …4LjY · app UAT audit app · team Personal", but no `key.create` for the key issued with the app ("No entries match these filters") |
+| 9 Audit entries | pass | Retest: new app and Payments subscription each logged one `key.create`, "key …aMDA · app UAT retest app · team Personal", no secret |
 | 10 Filters + CSV | pass | `?actor=admin%40example.com&action=staff.role.set&from=2026-11-29`: 2 rows; `audit-log.csv` downloads the same 2 rows and columns; PO/viewer 403 |
 | Mobile 390px | pass | Staff and Audit log as cards, no horizontal scroll |
-| Keyboard | fail | Change role opens with focus left behind the overlay; Escape doesn't close; two dialogs open (`staff-dialog-keyboard-fail.png`) |
+| Keyboard | pass | Retest: Change role, Remove and Add staff dialogs take focus, trap Tab, close on Escape and return focus to the trigger; one dialog at a time |
 
 One row per user-visible criterion. Evidence is a short quote of what was on the screen.
 Name an image only for an open failure. On a retest, change only the failed rows.
