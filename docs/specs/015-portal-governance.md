@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: testing   # draft → ready → designed → building → testing → uat → review → approved → done
+status: uat   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -353,11 +353,11 @@ no-permission states, exact copy, keyboard/focus order and 375px card layouts. N
 - Frontend fix round 2: no UI change. 007 M2 and the admin leg of 019 AC1 asserted pre-024 navigation (sidebar APIs → `/admin/apis` with every Admin child always shown; a Main navigation with My apps/Admin for admins), which design 024 removed. 007 M2 now walks every 024/015 sidebar item (Overview, APIs → `/apis`, Products, Apps, Access requests, Insights, Tracing, then the Admin group incl. Registration, Staff, Sign-ups, Audit log), checking the current item, that the group shows its children only on its own pages, and at 390px follows each link in the drawer (or presses Admin → `/admin/gateways`). 019 AC1 keeps visitor/developer as before; an admin has no Main navigation or My apps, `/dashboard` lands on Admin → Apps, and the sidebar marks the section. Ran both against the worktree stack (`localhost:3010`, `--repeat-each 2`): 6/6 pass; portal lint, typecheck and 493 tests pass.
 
 ## Test report  _(qa-tester)_
-Commit tested: `36c3a69` · Portal: `http://localhost:3010` (worktree stack left up)
+Commit tested: `07e670a` · Portal: `http://localhost:3010` (worktree stack `portal-015-portal-governance-5bad` left up)
 
 | Criterion | Test file | Result |
 | --- | --- | --- |
-| 1 Staff roles, next-request effect, list, last-admin 409 (incl. concurrent) | `apps/server/src/governance-qa.test.ts` (AC 1), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
+| 1 Staff roles, next-request effect, list, last-admin 409 (incl. concurrent) | `apps/server/src/governance-qa.test.ts` (AC 1), `apps/portal/e2e/governance.test.ts` (AC 1–3), `apps/portal/e2e/account-security.test.ts` (007 M2 admin navigation) | pass |
 | 2 Product owner: A saved, B and admin areas 403, nothing changed | `apps/server/src/governance-qa.test.ts` (AC 2), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass |
 | 3 Viewer reads; every admin write route 403 | `apps/server/src/governance-qa.test.ts` (AC 3), `apps/portal/e2e/governance.test.ts` (AC 1–3) | pass (viewer can still read the sign-up queue: minor, `it.fails` pins it) |
 | 4 Pending sign-up, waiting page, app/team/key/request/invite 403, existing accounts unaffected | `apps/server/src/governance-qa.test.ts` (AC 4–5), `apps/portal/e2e/governance.test.ts` (AC 4–6, 8) | pass |
@@ -368,14 +368,14 @@ Commit tested: `36c3a69` · Portal: `http://localhost:3010` (worktree stack left
 | 9 One entry per action, actor/target/result, key named by app/team/hint, no secret | `apps/server/src/governance-qa.test.ts` (AC 9–10) | pass |
 | 10 Filters + CSV parity, Export CSV downloads, PO/viewer 403 | `apps/server/src/governance-qa.test.ts` (AC 9–10), `apps/portal/e2e/governance.test.ts` (AC 9–10, AC 10 Export CSV) | pass |
 
-Full pass on `36c3a69`: lint ✓, typecheck ✓, `pnpm test` ✓ (server 431, portal 493, all 14 tasks green),
-quickstart `worktree-compose up -d --build --wait` healthy (portal 200, health 200).
-`pnpm test:e2e` (worktree compose env exported): 128 passed / 7 failed / 2 skipped. All spec 015 and 024 e2e pass.
-Still failing on 015's admin navigation: 007 M2 at 1280px and 390px (the admin sidebar's APIs link goes to `/apis`, and
-Gateways, Mail, Accounts and Theme sit in a collapsed "Admin" group) and 019 AC1 (an admin on admin pages has no
-"Main navigation" APIs / My apps / Admin links). Not attributed to 015: 012 AC1-4 (an admin creating an app gets
-`admin-not-developer`, same on main), 023 AC1–9 ("Needs a plan" row missing), JSO-189 server outage and the
-sample-seed restart (`spawnSync docker ENOBUFS`), which are environment or pre-existing.
+Full pass on `07e670a`: lint ✓, typecheck ✓, `pnpm test` ✓ (server 431, portal 493, all 14 tasks green; the portal count
+was already 493 at fix round 1, no unit test file changed since `c9fdc51`, so none was dropped), quickstart
+`worktree-compose up -d --build --wait` healthy (portal 200). `pnpm test:e2e` (worktree env, 137 tests) ran in two parts
+because the first hit the runner's 10-minute limit after test 99; the 5 unfinished files ran as part two.
+All spec 015 e2e (AC 1–3, 4–6/8, 7, 9–10, Export CSV), 024 AC 1–10, 007 M2 (1280/390px), 019 AC1, 011 and
+JSO-176/177/184 pass. Failing, not attributed to 015 (same on main or environment): JSO-219 sign-in as admin lands on
+`/admin/apps` (main's `dashboard/layout.tsx` already sends admins there), 012 AC1-4 and 023 AC1–9 (`admin-not-developer`,
+"Needs a plan" row), JSO-189 outage and recovery, setup-gateways JSO-399/405/406, reference-snippets Node.js POST.
 
 Long notes go in `docs/specs/log/015.md`, not here.
 
@@ -383,7 +383,7 @@ Long notes go in `docs/specs/log/015.md`, not here.
 <!-- Track every finding here. `node scripts/factory.mjs linear issue <id> bug|review` adds a key for a blocker or major only. -->
 - [x] Audit log key entries show the credential ID instead of app, team and key prefix (major)
 - [x] Audit log Export CSV button always fails with an error toast (major)
-- [ ] Spec 015 admin landing and sidebar changes break existing e2e journeys (major): retest at `36c3a69` still fails 007 M2 (1280/390px) and 019 AC1 on the admin navigation
+- [x] Spec 015 admin landing and sidebar changes break existing e2e journeys (major): verified fixed at `07e670a` (007 M2, 019 AC1, 024 pass)
 - [ ] Minor: viewers can read `GET /v1/admin/registrations` (contract says Portal admin), exposing sign-up emails, company and use case
 - [ ] Minor: `POST /v1/admin/gateways/test` is audited as `gateway.create` though nothing changed (`it.fails` in `governance-qa.test.ts`)
 - [ ] Minor: tracing settings changes (`/v1/admin/tracing`) write no audit entry; the audit matcher looks for `/settings/tracing`
@@ -423,4 +423,5 @@ return the spec to building. Earlier rounds go in `docs/specs/log/015.md`.
   - parent: JSO-243
   - priority: high
   - create when the Linear limit allows
+  - verified fixed at `07e670a`; do not create
   - body: Full e2e run (pnpm test:e2e against the worktree stack, commit 2b6c108) has existing journeys failing after spec 015's admin-shell changes: staff sign-in now lands on /admin (new Admin overview) instead of /dashboard, /admin no longer redirects to /admin/gateways, the sidebar gained Overview and renamed Requests to Access requests, and developers now get a 404 on /admin/insights instead of the in-page no-access state.  Failing because of 015 (either update the test to the 015 design or fix the regression): - account-security.test.ts 007 M2 one admin navigation (1280px and 390px): no 'Admin section' navigation - admin-sidebar-shell.test.ts 024 AC 1–3: /admin stays on the overview, expected /admin/gateways - journeys.ts JSO-176/177/184 and JSO-219 (sign-in): admin sign-in lands on /admin, expected /dashboard - create-app-products.test.ts 023 AC1–9: lands on Admin overview - usage.test.ts 011: developer sees 404, not 'You don't have access to Insights' - unified-journey.test.ts 019 AC1: Main navigation links differ  Probably not 015 (environment or already failing on main; recheck after the fix): setup-gateways JSO-399/405/406, reference-snippets Node.js POST (fails in main CI), gateway.ts sample seed (spawnSync docker ENOBUFS), unified-journey JSO-189 outage, versions 012 (admin POST /v1/apps gets admin-not-developer).  Evidence: test-results/*/error-context.md from the run; scratchpad log.
