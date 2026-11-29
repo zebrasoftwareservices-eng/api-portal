@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: draft   # draft → ready → designed → building → testing → uat → review → approved → done
+status: ready   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -125,6 +125,9 @@ revoked which key and when.
   stay public; the setting is off by default and the quickstart does not change.
 
 ## Open questions
+Elango approved the spec on 2026-11-28 without changing it. Each question below keeps the answer
+the spec already gives, and the tech lead decides whether to split it.
+
 - [ ] Should this spec be split? Staff roles + audit log come first (JSO-243's "Done when" needs
       both); registration approval, sign-up fields and private portal could follow as a second
       spec if the tech lead finds one pull request too large. — Elango, with tech lead
