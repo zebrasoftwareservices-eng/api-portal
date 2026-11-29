@@ -1,7 +1,7 @@
 ---
 id: 015
 title: Portal governance
-status: ready   # draft → ready → designed → building → testing → uat → review → approved → done
+status: designed   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-11-27
 linear: JSO-243
@@ -147,12 +147,186 @@ the spec already gives, and the tech lead decides whether to split it.
 <!-- Sections below are filled by later stages. -->
 
 ## Technical design  _(tech-lead)_
-Components · API contract · Data model · Adapter calls · Risks
+ADR: `docs/adr/0021-staff-roles-route-policy-and-audit-log.md` (new). Builds on ADR 0017 (a staff
+member is not a developer) and ADR 0014 (gateway calls run outside DB transactions).
+
+**Split decision.** One spec, one pull request, built in two milestones on the same branch:
+**A** staff roles + audit log (JSO-243's "Done when"), then **B** registration approval, sign-up
+fields, allowed domains and private portal. Each milestone keeps the suite green, so if the PR
+grows too large to review, B can move to its own PR without redesign. The other open questions
+keep the answers the spec gives: pending accounts sign in and see a waiting page; product owners
+decide access requests and revoke access for their own products; rejected accounts are kept and
+blocked; viewers don't see the audit log; private portal doesn't force approval (the admin page
+warns when private is on, approval is off and no domain is set); only Portal admins approve sign-ups.
+
+### Components
+- `packages/db` — user columns, `product_owners`, `audit_events`, registration columns on
+  `account_settings`; one generated migration.
+- `apps/server`
+  - `staff-access.ts` (new): `staffPolicy` preHandler on `/api/v1/admin/*`, `requireProductWrite`,
+    `isStaff`, `requireActive`. Replaces every `requireUser(auth, request, true)` (35 call sites in
+    13 files) with a route `config: { staff: 'read' | 'product' | 'admin' }`.
+  - `audit.ts` (new): `recordAudit(tx, actor, action, target, result)` and typed target builders
+    (`keyTarget`, `appTarget`, `productTarget`, `planTarget`, `userTarget`, `gatewayTarget`,
+    `apiTarget`, `pageTarget`, `settingsTarget`). Called from every audited handler.
+  - `staff.ts`, `registrations.ts`, `audit-log.ts` (new route modules); `registration-settings`
+    routes added to `admin-settings.ts`.
+  - `private-portal.ts` (new): `onRequest` allowlist hook (ADR 0021 §4).
+  - `auth.ts`: `requireDeveloper` refuses all staff roles; `requireUser` refuses `pending`
+    unless `{ allowPending: true }`; Better Auth `additionalFields` gain `accountStatus`
+    (input false), `company`, `useCase` (input true); `user.create.before` sets `pending`;
+    `session.create.before` throws `ACCOUNT_REJECTED` for rejected accounts.
+  - `auth-limits.ts` (or a sibling `signup-policy.ts`): a preHandler in front of
+    `/api/auth/sign-up/email` that checks required fields and allowed domains and answers
+    problem+json before Better Auth runs. `account.ts`: `POST /v1/me/email` applies the same
+    domain check. `GET /v1/me` returns `accountStatus` and `ownedProductIds`.
+  - `mail/templates.ts`: `registration-approved` template.
+- `packages/sdk` — regenerate from the contract.
+- `apps/portal`
+  - `middleware.ts`: admin area allowed for any staff role; private-portal redirect for anonymous
+    visitors (allowlist: `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`,
+    `/confirm-email`, `/setup`, `/unavailable`, `/invitations`, static assets, `/api/auth/*`);
+    pending accounts are sent to `/pending`, rejected to `/sign-in?declined=1`.
+  - Admin: **Staff** page, **Registration** settings page, **Sign-ups** queue, **Audit log** page;
+    sidebar and every admin screen hide controls by role (`role`, `ownedProductIds` from `/v1/me`).
+  - Sign-up form: Company / Use case fields from `GET /v1/registration`; domain and missing-field
+    errors; `/pending` waiting page; declined message on sign-in.
+  - Server-side catalog, page and search fetches forward the request cookie and use
+    `cache: 'no-store'` so private content is never cached for, or served to, another visitor.
+- `adapter-*` — no change. Governance never calls the gateway.
+
+### API contract (`apps/server/openapi.yaml`, tag `governance`)
+| Method + path | Who | Notes |
+| --- | --- | --- |
+| `GET /v1/registration` | public | `RegistrationPolicy` {privatePortal, approvalRequired, fields{company,useCase}}; never the domains; reachable when private |
+| `GET /v1/admin/staff` | admin | `StaffList` of {userId,email,name,role,products[{id,name}]} |
+| `POST /v1/admin/staff` | admin | `AddStaffRequest` {email, role, productIds?} → 201; 404 `account-not-found`; 409 `already-staff` / `account-not-active` |
+| `PUT /v1/admin/staff/{userId}` | admin | `StaffRoleWrite` {role, productIds?}; 409 `last-portal-admin` |
+| `DELETE /v1/admin/staff/{userId}` | admin | → 204, role becomes `developer`; 409 `last-portal-admin` |
+| `GET/PUT /v1/admin/settings/registration` | admin | `RegistrationSettings` {requireApproval, privatePortal, allowedEmailDomains[≤50], fields} |
+| `GET /v1/admin/registrations?status=pending\|rejected` | admin | `RegistrationList`, oldest first, with company and use case |
+| `POST /v1/admin/registrations/{userId}/approve\|reject` | admin | → `Registration`; 409 `registration-decided` when not pending |
+| `GET /v1/admin/audit-log` | admin | filters `actor` (email, case-insensitive), `action`, `from`/`to` (UTC dates, inclusive); `cursor`, `limit` ≤200; `AuditEventPage` |
+| `GET /v1/admin/audit-log.csv` | admin | same filters, no paging; columns `time,actor,role,action,target,result`; formula-injection prefix |
+
+Changed: `User` gains `role` enum `developer|admin|product-owner|viewer`, `accountStatus`
+(`active|pending|rejected`) and `ownedProductIds`. `sign-up/email` takes optional `company`
+(≤200) and `useCase` (≤1000). The header documents the role matrix, pending and private rules.
+
+Existing admin routes keep their paths; only who may call them changes:
+- `read` (viewer, product owner, admin): every `GET /v1/admin/*` except staff, settings
+  (`/v1/admin/settings/*`) and the audit log.
+- `product` (admin, or owner of the target product): `PATCH /v1/admin/products/{productId}`,
+  plan create/update/delete under it, `PUT/DELETE …/products/{productId}/access`, and
+  `POST /v1/admin/access-requests/{requestId}/approve|reject` (product resolved from the
+  request's plan). A product owner may set only already-published APIs on their product.
+- `admin`: everything else, including product create/delete, API import/versions, gateways,
+  theme, pages, navigation, tracing, mail/accounts settings, admin app/key revocation, staff,
+  registration and audit log. Default for a route with no declared policy.
+
+Errors (all problem+json): 401 `unauthenticated`; 403 `forbidden` (role or product not allowed,
+nothing changed); 403 `account-pending`; 403 `admin-not-developer` (now any staff role);
+403 `email-domain-not-allowed` (title "Sign-up is limited to approved email domains", no list);
+400 `validation` with `errors[].pointer` `/company` or `/useCase`; 409 `last-portal-admin`,
+`already-staff`, `account-not-active`, `registration-decided`; 404 `account-not-found`.
+Rejected sign-in is Better Auth's error shape with code `ACCOUNT_REJECTED` (403), raised only
+after the password matches, so it reveals nothing to someone without the password.
+
+### Data model (one migration, `drizzle-kit generate`)
+- `user` (in `generated-auth-schema.ts`): check `user_role_check` widened to
+  `('developer','admin','product-owner','viewer')`; new `account_status text not null default
+  'active'` check in `('active','pending','rejected')`; `company text null`; `use_case text null`;
+  `status_decided_at timestamptz null`; `status_decided_by uuid null references user(id) on delete
+  set null`. Existing rows get `active` from the default — criterion 4's "accounts that existed
+  before approval are not affected". Index `user_account_status_idx (account_status, created_at)`.
+- `product_owners (product_id uuid → products.id on delete cascade, user_id uuid → user.id on
+  delete cascade, created_at)`, PK `(product_id, user_id)`, index on `user_id`. Rows exist only
+  while the user's role is `product-owner`; a role change away deletes them in the same transaction.
+- `account_settings` gains `require_approval boolean not null default false`, `private_portal
+  boolean not null default false`, `allowed_email_domains text[] not null default '{}'`,
+  `signup_company boolean not null default false`, `signup_use_case boolean not null default false`.
+  All off by default, so the quickstart and demos don't change.
+- `audit_events`: `id uuid pk` (v7), `occurred_at timestamptz not null default now()`,
+  `actor_user_id uuid null → user.id on delete set null`, `actor_email text null`,
+  `actor_role text not null`, `action text not null`, `target_type text not null`,
+  `target_id text null`, `target_label text not null` (≤500), `result text not null` check in
+  `('success','failure')`. Indexes `(occurred_at desc, id desc)`, `(lower(actor_email),
+  occurred_at desc)`, `(action, occurred_at desc)`. No update or delete path in code. Cursor is
+  base64url of `occurred_at|id`.
+- **Last admin guard.** Staff writes lock Portal admin rows (`select … where role = 'admin' for
+  update`) inside the transaction, then refuse when the change would leave zero. The existing
+  `DELETE /v1/me` last-admin check stays.
+
+### Audit (what writes an entry)
+`recordAudit` runs in the same transaction as the change. Actions and their call sites:
+staff (`staff.role.set|remove`), settings (`settings.registration|accounts|mail|tracing.update`;
+the mail entry records only that it changed, never the password), sign-ups
+(`registration.approve|reject`), gateways (`gateway.create|update|delete`, label = name and
+admin URL host, never the token), APIs (`api.publish` on import and new version, `api.update`,
+`api.delete`), products and plans (`product.*`, `plan.*`), product access
+(`product-access.grant|revoke`, label names product and team), access requests
+(`access-request.approve|reject`), developer and admin app/key writes (`app.create|delete`,
+`key.create|regenerate|revoke`; key label = `key …<keyHint> · app <name> · team <name>`), theme
+(`theme.publish`), pages (`page.create|update|delete`), navigation (`navigation.update`).
+Handlers that call the gateway after commit (ADR 0014) write the entry after the gateway outcome,
+with `result = failure` when it failed. Denied (401/403/400) requests write nothing.
+
+### Adapter calls
+None added. Role, registration and audit changes never touch Kong. A key revoked by any role
+still goes through the existing idempotent, tagged revoke path; only an audit row is added.
+
+### Risks and how to test them
+1. **A missed admin route stays open to viewers.** The fail-closed default plus a unit test that
+   enumerates `server.printRoutes()`/route hooks for `/v1/admin/*` and asserts a declared policy;
+   a QA integration test sends every admin write method as a viewer and expects 403 with no row
+   changed.
+2. **Private content leaks through Next.js caching or a forgotten public endpoint.** Server
+   allowlist is the control; QA test with private on hits every catalog, page, search, spec,
+   `llms.txt` and reference endpoint anonymously (401) and every portal page anonymously
+   (redirect to sign-in, body has no API name). Frontend fetches use `no-store` and forward cookies.
+3. **A secret in an audit row.** Targets built only by typed builders from allowlisted columns;
+   a QA test runs every audited action, then scans `audit_events` for the issued key, gateway
+   token and SMTP password.
+4. **Locking out the last Portal admin under concurrency.** Row lock in the transaction; an
+   integration test runs two demotions in parallel and expects one 409.
+5. **Pending/rejected bypass.** Pending guard is in `requireUser` (default deny); tests call app,
+   team, key, access-request and invitation-accept endpoints as pending (403) and sign in as
+   rejected (refused, sessions gone).
+6. **Domain check bypass by case or email change.** Lower-case compare; tests for `DEV@EXAMPLE.COM`,
+   `dev@sub.example.com` (refused), and `POST /v1/me/email` to a non-allowed domain (403).
+7. **Promoting a developer breaks their apps.** ADR 0017 behaviour: future key writes refused,
+   existing keys keep working; an integration test covers promote → key still authenticates in Kong.
+8. **PR size.** Milestone order above; developers commit A before starting B.
 
 ### Tasks
-- [ ] [backend] …
-- [ ] [frontend] …
-- [ ] [qa] …
+Milestone A — staff roles and audit log
+- [ ] [backend] Migration: widen `user_role_check`; add `account_status`, `company`, `use_case`, `status_decided_at`, `status_decided_by` to `user`; add `product_owners`, `audit_events`, and the five `account_settings` columns (generate with `pnpm --filter @portal/db exec drizzle-kit generate`); migration test that existing users become `active`
+- [ ] [backend] `staff-access.ts`: `staffPolicy` preHandler with `read|product|admin` route config failing closed to `admin`; `requireProductWrite`; replace all `requireUser(…, true)` call sites; unit test that every `/v1/admin/*` route declares a policy
+- [ ] [backend] Product-owner scoping on product PATCH, plan writes, product access grant/revoke and access-request approve/reject (product from the request's plan); create/delete product stays admin-only
+- [ ] [backend] `requireDeveloper` refuses `admin`, `product-owner` and `viewer`; `GET /v1/me` returns `role`, `accountStatus`, `ownedProductIds`
+- [ ] [backend] Staff endpoints (`GET/POST /v1/admin/staff`, `PUT/DELETE /v1/admin/staff/{userId}`) with row-locked last-admin 409, `already-staff`, `account-not-active`, `account-not-found`
+- [ ] [backend] `audit.ts` with typed target builders; call `recordAudit` from every action in the Audit list (same transaction; after the gateway outcome for ADR 0014 paths, `failure` on gateway error)
+- [ ] [backend] `GET /v1/admin/audit-log` (filters, cursor, limit) and `GET /v1/admin/audit-log.csv` (same filters, RFC 4180, formula-injection prefix, attachment header)
+- [ ] [backend] Regenerate `packages/sdk` from the contract
+- [ ] [frontend] Middleware and admin shell: allow any staff role into `/admin`; sidebar shows only the sections the role may use; viewers see no edit, approve, revoke or publish controls; product owners see edit controls only on their products and their access requests
+- [ ] [frontend] **Admin → Staff**: list (email, role, products), add by email with role and product picker, change role, remove; last-admin 409 message "One portal admin must remain"
+- [ ] [frontend] **Admin → Audit log**: table (time UTC, actor, action, target, result), filters actor / action / date range, cursor paging, **Export CSV** using the same filters
+Milestone B — registration and private portal
+- [ ] [backend] Registration settings `GET/PUT /v1/admin/settings/registration` (domain normalise/dedupe) and public `GET /v1/registration`
+- [ ] [backend] Sign-up preHandler on `/api/auth/sign-up/email`: required Company/Use case (400 with pointers), allowed domains case-insensitive (403 `email-domain-not-allowed`, no list); same domain check on `POST /v1/me/email`; Better Auth `additionalFields` and `user.create.before` setting `pending` when approval is on
+- [ ] [backend] Pending guard in `requireUser` (403 `account-pending`, `allowPending` only for `GET/DELETE /v1/me`); `session.create.before` refuses rejected accounts with `ACCOUNT_REJECTED`
+- [ ] [backend] `GET /v1/admin/registrations`, approve (queue `registration-approved` email when SMTP is configured) and reject (delete sessions), 409 `registration-decided`; audited
+- [ ] [backend] `private-portal.ts` `onRequest` allowlist hook (401 for every `/api/v1/*` without an active session except health, setup, registration policy, theme, invitation preview, email confirm, Kong ingest)
+- [ ] [frontend] **Admin → Registration** settings: approval, Company / Use case toggles, private portal, allowed domains; warning when private is on, approval off and no domains
+- [ ] [frontend] **Admin → Sign-ups** queue with company and use case, Approve / Reject
+- [ ] [frontend] Sign-up form fields and errors (missing field, "Sign-up is limited to approved email domains"); `/pending` waiting page; declined message on sign-in
+- [ ] [frontend] Private portal: middleware redirects anonymous visitors to sign-in (keeping sign-in, sign-up, verify, reset, setup reachable); server-side catalog/page/search fetches forward cookies with `cache: 'no-store'`
+QA
+- [ ] [qa] Integration: role matrix — viewer gets 403 on every admin write and sees every read; product owner on A vs B (criteria 1–3); last-admin 409 including concurrent demotions
+- [ ] [qa] Integration: approval on/off, pending guard on app/team/key/access-request/invitation endpoints, approve (email queued with SMTP), reject (sign-in refused, sessions gone), pre-existing accounts unaffected (criteria 4–5)
+- [ ] [qa] Integration: required sign-up fields and allowed domains incl. letter case, subdomain and email change (criteria 6, 8); private portal returns 401 on every catalog, page, search, spec, reference and `llms.txt` endpoint anonymously (criterion 7)
+- [ ] [qa] Integration: each audited action writes exactly one entry with the right actor, target and result; filter + CSV return the same rows and columns; no entry contains the issued key, gateway token or SMTP password; product owner and viewer get 403 on audit log and CSV (criteria 9–10)
+- [ ] [qa] Playwright e2e: admin assigns product owner and viewer and each sees the right controls; approval flow from sign-up to waiting page to approved developer area; private portal redirect; audit log filter and Export CSV; quickstart still works with all settings off
 
 ## UX  _(ui-designer)_
 Summary + link to `docs/design/015-*.md`
