@@ -729,6 +729,10 @@ describe('AC 9–10: audit log', () => {
     expect(keyRevoke).toMatchObject({ actor: developer.email, result: 'success' });
     keyEntry = { label: keyRevoke.target.label, hint: credential.key.slice(-4), key: credential.key };
     expect(one('app.create')).toMatchObject({ actor: developer.email });
+    const keyCreate = one('key.create');
+    expect(keyCreate).toMatchObject({ actor: developer.email, result: 'success' });
+    expect(keyCreate.target.label).toContain(credential.key.slice(-4));
+    expect(keyCreate.target.label).toContain('Audit App');
     expect(one('registration.approve')).toMatchObject({ actor: admin.email, result: 'success' });
     expect(one('staff.role.set').target.label).toContain(signup.email);
     expect(one('gateway.update')).toMatchObject({ actor: admin.email });

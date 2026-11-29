@@ -135,13 +135,15 @@ function actionFor(request: FastifyRequest): { action: string; target: AuditTarg
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function credentialIdFrom(payload: unknown): string | null {
-  if (typeof payload !== 'string') return null;
+function payloadIds(payload: unknown): { id: string | null; credentialId: string | null; appId: string | null } {
+  const none = { id: null, credentialId: null, appId: null };
+  if (typeof payload !== 'string') return none;
+  const uuid = (value: unknown) => (typeof value === 'string' && uuidPattern.test(value) ? value : null);
   try {
-    const id = (JSON.parse(payload) as { id?: unknown }).id;
-    return typeof id === 'string' && uuidPattern.test(id) ? id : null;
+    const body = JSON.parse(payload) as { id?: unknown; app?: { id?: unknown }; credential?: { id?: unknown } };
+    return { id: uuid(body?.id), credentialId: uuid(body?.credential?.id), appId: uuid(body?.app?.id) };
   } catch {
-    return null;
+    return none;
   }
 }
 
@@ -208,7 +210,7 @@ export function registerAudit(server: FastifyInstance, db: Database, auth: Auth)
       const params = (request.params ?? {}) as Record<string, string>;
       const credentialId = audited.action === 'key.revoke'
         ? (params.credentialId ?? null)
-        : credentialIdFrom(payload) ?? params.credentialId ?? null;
+        : payloadIds(payload).id ?? params.credentialId ?? null;
       auditTarget = await keyAuditTarget(db, credentialId, params.appId ?? null);
     }
     await recordAudit(
@@ -218,6 +220,18 @@ export function registerAudit(server: FastifyInstance, db: Database, auth: Auth)
       auditTarget,
       reply.statusCode >= 500 ? 'failure' : 'success',
     );
+    // Creating an app (or subscribing to a product) issues its first key in the
+    // same request; record that key too so every issued key has a key.create entry.
+    if (audited.action === 'app.create' && reply.statusCode < 300) {
+      const issued = payloadIds(payload);
+      if (issued.credentialId)
+        await recordAudit(
+          db,
+          session.user,
+          'key.create',
+          await keyAuditTarget(db, issued.credentialId, issued.appId),
+        );
+    }
     return payload;
   });
 }
