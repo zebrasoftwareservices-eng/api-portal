@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertDialog, Badge, Button, Card, Input, Label, SelectField, Textarea } from '@portal/ui';
 import { AssetField } from './asset-field';
-import { ColorField } from './color-field';
+import { ThemeColorGroups } from './theme-color-groups';
+import { ThemePreviewSamples } from './theme-preview-samples';
 import {
   errorDetail,
   exportTheme,
@@ -18,22 +19,22 @@ import {
   type ThemeFieldError,
 } from '../lib/theme-api';
 import {
-  COLOR_FIELDS,
   CSS_LIMIT,
   DEFAULT_THEME,
   FONT_IDS,
   FONT_LABELS,
   FONTS,
   IMPORT_LIMIT,
+  asPalette,
   assetContentType,
   cloneTheme,
   contrastWarnings,
   customCssProblem,
   fieldTarget,
-  formatRatio,
   portalAssetUrl,
-  renderThemeCss,
+  previewThemeCss,
   themeValuesEqual,
+  withPaletteValues,
   type PreviewMode,
   type ThemeColors,
   type ThemeFont,
@@ -50,8 +51,8 @@ function normalizeSettings(data: ThemeSettings): ThemeSettings {
     value ? { ...value, url: portalAssetUrl(value.url) || value.url } : null;
   return {
     ...data,
-    values: data.values || cloneTheme(DEFAULT_THEME),
-    defaults: data.defaults || cloneTheme(DEFAULT_THEME),
+    values: withPaletteValues(data.values || cloneTheme(DEFAULT_THEME)),
+    defaults: withPaletteValues(data.defaults || cloneTheme(DEFAULT_THEME)),
     logo: asset(data.logo),
     favicon: asset(data.favicon),
   };
@@ -107,7 +108,7 @@ export function ThemeEditor() {
   const [importLines, setImportLines] = useState<string[]>([]);
   const [frameKey, setFrameKey] = useState(0);
   const [frameState, setFrameState] = useState<'loading' | 'ready' | 'unavailable' | 'left'>('loading');
-  const [radiusText, setRadiusText] = useState('8');
+  const [radiusText, setRadiusText] = useState(String(DEFAULT_THEME.radius));
   const frameRef = useRef<HTMLIFrameElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const alertRef = useRef<HTMLHeadingElement>(null);
@@ -177,8 +178,8 @@ export function ThemeEditor() {
     return () => clearTimeout(timer);
   }, [draft]);
   const warnings = {
-    light: contrastWarnings(debounced.colors.light),
-    dark: contrastWarnings(debounced.colors.dark),
+    light: contrastWarnings(debounced.colors.light, 'light'),
+    dark: contrastWarnings(debounced.colors.dark, 'dark'),
   };
   const cssError = customCssProblem(draft.customCss);
   useEffect(() => {
@@ -193,7 +194,7 @@ export function ThemeEditor() {
   const previewLogo =
     pendingLogo instanceof File ? logoUrl : pendingLogo === 'remove' ? null : settings?.logo?.url || null;
   payload.current = {
-    css: renderThemeCss(draft) + draft.customCss,
+    css: previewThemeCss(draft),
     logo: previewLogo,
     mode: previewMode,
   };
@@ -228,7 +229,7 @@ export function ThemeEditor() {
     setNotice('none');
     setFormAlert(null);
   }
-  function patchColor(mode: PreviewMode, key: keyof ThemeColors, value: string) {
+  function patchColor(mode: PreviewMode, key: string, value: string) {
     setServerErrors((current) => {
       const next = { ...current };
       delete next[`${mode}.${key}`];
@@ -236,7 +237,10 @@ export function ThemeEditor() {
     });
     update({
       ...draft,
-      colors: { ...draft.colors, [mode]: { ...draft.colors[mode], [key]: value } },
+      colors: {
+        ...draft.colors,
+        [mode]: { ...asPalette(draft.colors[mode], mode), [key]: value } as ThemeColors,
+      },
     });
   }
   function setClientError(key: string, message: string | undefined) {
@@ -259,7 +263,7 @@ export function ThemeEditor() {
     setSessionEnded(false);
     try {
       const body: { values: ThemeValues; logo?: { contentType: string; data: string } | null; favicon?: { contentType: string; data: string } | null } = {
-        values: draft,
+        values: withPaletteValues(draft),
       };
       if (pendingLogo instanceof File) {
         body.logo = { contentType: assetContentType('logo', pendingLogo) || 'image/png', data: await fileToData(pendingLogo) };
@@ -347,7 +351,7 @@ export function ThemeEditor() {
         setHeaderAlert("The theme couldn't be exported. Try again.");
         return;
       }
-      downloadJson(result.data);
+      downloadJson({ ...result.data, values: withPaletteValues(result.data.values) });
     } finally {
       setBusy(null);
     }
@@ -420,7 +424,8 @@ export function ThemeEditor() {
     }
     setImportError(null);
     setImportLines([]);
-    setImportFile({ name: file.name, body });
+    const values = body.values && typeof body.values === 'object' ? withPaletteValues(body.values) : body.values;
+    setImportFile({ name: file.name, body: { ...body, values } });
   }
 
   function focusClientError() {
@@ -526,7 +531,7 @@ export function ThemeEditor() {
   }
 
   const warningCount = warnings.light.length + warnings.dark.length;
-  const colors = draft.colors[colorMode];
+  const colors = asPalette(draft.colors[colorMode], colorMode);
   const modeWarnings = warnings[colorMode];
   const exported = importFile?.body.exportedAt ? savedLabel(importFile.body.exportedAt) : null;
   const nearCssLimit = draft.customCss.length >= CSS_LIMIT * 0.9;
@@ -704,38 +709,25 @@ export function ThemeEditor() {
                 onClick={() => {
                   update({
                     ...draft,
-                    colors: { ...draft.colors, [colorMode]: cloneTheme(settings.defaults).colors[colorMode] },
+                    colors: {
+                      ...draft.colors,
+                      [colorMode]: asPalette(settings.defaults.colors[colorMode], colorMode),
+                    },
                   });
                 }}
               >
                 Reset colours
               </Button>
             </div>
-            {COLOR_FIELDS.map((field) => (
-              <ColorField
-                key={`${colorMode}.${field.key}`}
-                id={`theme-color-${colorMode}-${field.key}`}
-                label={field.label}
-                hint={field.hint}
-                value={colors[field.key]}
-                disabled={saving}
-                error={serverErrors[`${colorMode}.${field.key}`]}
-                onChange={(value) => patchColor(colorMode, field.key, value)}
-                onInvalid={(message) => setClientError(`${colorMode}.${field.key}`, message)}
-                warning={modeWarnings
-                  .filter((warning) => warning.under === field.key)
-                  .map((warning) => (
-                    <div
-                      key={`${warning.text}-${warning.surface}`}
-                      id={`theme-warning-${colorMode}-${warning.under}-${warning.surface}`}
-                      className="alert warning"
-                      tabIndex={-1}
-                    >
-                      ⚠ Low contrast: <strong>{formatRatio(warning.ratio)}:1</strong> between {warning.textLabel} and {warning.surfaceLabel}. Text needs at least 4.5:1.
-                    </div>
-                  ))}
-              />
-            ))}
+            <ThemeColorGroups
+              mode={colorMode}
+              colors={colors}
+              warnings={modeWarnings}
+              errors={{ ...clientErrors, ...serverErrors }}
+              disabled={saving}
+              onChange={(key, value) => patchColor(colorMode, key, value)}
+              onInvalid={(key, message) => setClientError(key, message)}
+            />
           </Card>
           <Card className="stack">
             <h2>Font and shape</h2>
@@ -821,7 +813,7 @@ export function ThemeEditor() {
                   {label}
                 </label>
               ))}
-              <p className="hint">Both palettes are saved either way.</p>
+              <p className="hint">Visitors see this until they choose from the Theme menu in the header. Both palettes are saved either way.</p>
               {serverErrors.defaultMode && <span className="field-error">⚠ {serverErrors.defaultMode}</span>}
             </fieldset>
           </Card>
@@ -877,6 +869,7 @@ export function ThemeEditor() {
               ↻
             </Button>
           </div>
+          <ThemePreviewSamples values={draft} mode={previewMode} />
           {frameState === 'left' && (
             <p className="hint">This page shows the live theme. Reload preview to see your changes.</p>
           )}

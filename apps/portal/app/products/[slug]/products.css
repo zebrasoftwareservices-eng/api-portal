@@ -54,4 +54,12 @@
 .product-description pre {
   overflow-x: auto;
   white-space: pre-wrap;
+  padding: 12px;
+  border: 1px solid var(--code-border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-family: var(--portal-font-mono);
+  font-size: var(--portal-text-code);
+  line-height: 20px;
 }
