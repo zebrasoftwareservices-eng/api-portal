@@ -10,10 +10,10 @@ linear:            # the one feature issue, e.g. JSO-117 — filled by `node scr
 # 029 — Default theme refresh
 
 ## Summary
-Every portal that has not customised its theme gets a crisp developer-tool look by default
-(neutral greys, Inter, 6px radius, an indigo `#4f46e5` primary, a full dark palette and a refreshed
-type scale and components in `packages/ui`), and every visitor gets a header Theme menu with
-System default, Light and Dark. Token names do not change, so saved customer themes keep working.
+The design from the UI/UX review becomes the portal's default theme (neutral greys, Inter, 6px radius,
+an indigo `#4f46e5` primary, a full dark palette, a refreshed type scale and components in
+`packages/ui`), replacing the old default outright, and every visitor gets a header Theme menu with
+System default, Light and Dark that the server renders without a flash.
 
 This is spec 1 of 2 from the UI/UX review of 2026-12-03 (decision 5). The developer-journey UX
 changes are spec 2 and are built after this one, on the new look.
@@ -21,7 +21,8 @@ changes are spec 2 and are built after this one, on the new look.
 Source of truth: [`docs/design/ui-ux-review-design.md`](../design/ui-ux-review-design.md)
 (decisions 1, 2 and 5, routine choices Q4 and Q6, "Theme menu" and "Full dark palette") and the
 clickable prototype [`docs/design/ui-ux-review-visual.html`](../design/ui-ux-review-visual.html)
-(token block at lines 99–148). No research brief exists for this idea.
+(token block at lines 99–148). No research brief exists for this idea. Elango's answers to the
+first draft's questions (2026-12-03) are folded in below.
 
 ## Problem
 API consumers judge a portal on first sight, and today ours looks close to stock shadcn/ui:
@@ -31,18 +32,16 @@ Stripe, Twilio, Vercel and Scalar, that first impression costs adoption. A visit
 back to following their system setting: the header toggle (`apps/portal/components/header.tsx`)
 flips only between light and dark, and only from the admin top bar.
 
-It is solved when a fresh `docker compose up` and an upgraded uncustomised portal both show the new
-defaults in light and dark, every primary/background pair still meets 4.5:1, a visitor can pick
-System, Light or Dark from the header on every screen, and an admin who preferred the old look can
-get it back by importing one theme file.
+It is solved when a fresh `docker compose up` and the Vercel demo show the new defaults in light and
+dark, every text pair still meets 4.5:1, a visitor can pick System, Light or Dark from the header on
+every screen without a flash of the wrong mode, and an admin can edit the prototype's code, method
+and proposal colours in Admin → Theme like any other token.
 
 ## Users
 - **API consumer (developer)**: sees the new look on every public and signed-in screen and uses the
   Theme menu.
-- **Portal admin**: sees the new look in the admin area (which always uses the default theme),
-  reads the before/after screenshots in the release notes, and can import the old defaults in
+- **Portal admin**: sees the new look in the admin area and can edit the newly public tokens in
   Admin → Theme.
-- **Platform engineer**: upgrades an existing install and must not lose a customised theme.
 
 ## User stories
 - As a developer evaluating a company's APIs, I want the portal to look like a top developer-tool
@@ -50,68 +49,75 @@ get it back by importing one theme file.
 - As a developer, I want to choose System, Light or Dark from the header on any screen, so that the
   portal matches my preference and can follow my operating system again after I override it.
 - As a developer who works in dark mode, I want every screen, badge and code panel to have proper
-  dark colours, so that nothing glares or becomes unreadable.
-- As a portal admin who never customised the theme, I want the new defaults to arrive on upgrade
-  with before/after screenshots, so that I know what changed without doing anything.
-- As a portal admin who preferred the old look, I want the old default values as a theme file I can
-  import in Admin → Theme, so that I can restore it in one step.
-- As a portal admin with a customised theme, I want my saved values to survive the upgrade, so that
-  my branding does not change.
+  dark colours and no white flash on load, so that nothing glares or becomes unreadable.
+- As a portal admin, I want to change the code panel, HTTP method and proposal colours in
+  Admin → Theme, so that those parts of the portal match my brand too.
 
 ## Acceptance criteria
-1. **Given** a fresh install from `docker compose up` with no saved theme **When** a visitor opens
-   `/` in light mode **Then** the computed styles use the new defaults from the prototype:
-   `--primary #4f46e5`, `--background #ffffff`, `--foreground #0a0a0a`, `--border #e5e5e5`,
-   `--radius 6px`, and Inter first in the sans font stack, loaded from the portal's own origin
-   (no request to a third-party font host).
-2. **Given** the same fresh install **When** the visitor's mode is Dark **Then** the dark defaults
-   apply on every screen (at least `/`, `/apis`, an API page with its Try it panel, My apps and
-   `/admin`): `--primary #818cf8`, `--background #0a0a0a`, `--foreground #fafafa`, and method
-   badges, status badges, cards, inputs and the code panel all use dark values from the prototype.
-3. **Given** the new light and dark default palettes **When** the automated contrast check runs on
-   every foreground/background token pair listed in `docs/design/tokens.md` **Then** every
-   text pair, including `--primary` on `--background` and `--primary-foreground` on `--primary`, is
-   at least 4.5:1 in both modes, and the check fails the build if any pair drops below it.
-4. **Given** any screen in the portal, signed out or signed in, public or admin **When** the visitor
+1. **Given** a fresh install from `docker compose up` with no saved theme **When** a visitor in light
+   mode opens `/` **Then** the computed styles on `<html>` equal the prototype's light values,
+   at least `--primary #4f46e5`, `--background #ffffff`, `--foreground #0a0a0a`, `--border #e5e5e5`,
+   `--radius 6px`, `--code-bg #0a0a0a` and `--m-get #047857`, and Inter is first in the sans font
+   stack, served from the portal's own origin (no request to a third-party font host).
+2. **Given** the same fresh install **When** the visitor's mode is Dark **Then** `/`, `/apis`, an API
+   page with its Try it panel, My apps and `/admin` all use the prototype's dark values, at least
+   `--primary #818cf8`, `--background #0a0a0a`, `--foreground #fafafa`, `--card #0f0f0f`,
+   `--code-bg #050505` and `--m-get #6ee7b7`, and a check over those pages finds no element whose
+   background, border or text colour comes from a light-only value.
+3. **Given** the new light and dark default palettes **When** the automated contrast check runs
+   **Then** every text pair is at least 4.5:1 in both modes, covering the pairs listed in
+   `docs/design/tokens.md` plus `--code-fg`/`--code-bg`, `--proposal-fg`/`--proposal` and each
+   `--m-<method>`/`--m-<method>-bg` pair, and the check fails CI if any pair drops below it.
+4. **Given** the public tokens documented in `docs/design/tokens.md` **When** an admin opens
+   Admin → Theme **Then** it offers light and dark fields for `--code-bg`, `--code-fg`,
+   `--code-muted`, `--code-border`, `--proposal`, `--proposal-fg`, `--m-get`, `--m-get-bg`,
+   `--m-post`, `--m-post-bg`, `--m-patch`, `--m-patch-bg`, `--m-delete`, `--m-delete-bg` and
+   `--hover-shadow` with the same validation, preview and export/import as the spec 013 tokens;
+   **and when** the admin saves `--m-get` as `#0000ff` **Then** a GET badge on an API page renders
+   with that colour, and every spec 013 token keeps its existing name.
+5. **Given** any screen in the portal, signed out or signed in, public or admin **When** the visitor
    opens the header button labelled "Theme" **Then** a menu offers System default, Light and Dark,
-   System default is checked on a first visit, and the menu works by keyboard (open with
-   Enter/Space, move with arrows, close with Escape, focus returns to the button).
-5. **Given** the visitor chose System default **When** the operating system switches between light
-   and dark while the page is open **Then** the portal follows it live without a reload; **and given**
-   the visitor chose Light or Dark **When** they reload or open another page in the same browser
-   **Then** that choice persists and the page renders in it without a flash of the other mode.
-6. **Given** an install upgraded from the previous release whose admin never saved a theme
-   **When** the upgraded portal starts **Then** it shows the new defaults with no admin action;
-   **and given** an install whose admin saved a customised theme **When** it is upgraded **Then**
-   every saved value is unchanged and Admin → Theme shows the same values as before the upgrade.
-7. **Given** the old default values shipped as a theme file (`#1d4ed8` primary, system font stack,
-   `8px` radius and the old dark palette) **When** an admin imports it in Admin → Theme and saves
-   **Then** the public portal renders with the old look in light and dark; **and given** a theme file
-   that is not valid theme JSON **When** the admin imports it **Then** the import is refused with the
-   existing error message and the current theme is unchanged.
-8. **Given** the release that ships this spec **When** its release notes are published **Then** they
-   include before/after screenshots of at least the home page, an API page and My apps in light
-   and dark, and link the old-defaults theme file from criterion 7.
-9. **Given** the refreshed type scale and component styles in `packages/ui` **When** the Playwright
-   visual tests run for buttons, inputs, cards, badges, tables, dialogs, the header and the admin
-   sidebar in light and dark **Then** they match the approved baselines, and no component references
-   a colour, radius or font outside the token variables (no hard-coded hex values in components).
-10. **Given** the admin set the spec 013 site mode to Always dark and a visitor has no saved choice
-    **When** the visitor opens the portal **Then** it renders dark with Dark checked in the Theme menu,
-    and choosing Light there overrides it for that browser only (proposed default; see Open
-    questions); **and** the quickstart still reaches a working portal in under five minutes.
+   System default is checked on a first visit when the spec 013 site mode is System, and the menu
+   works by keyboard (open with Enter/Space, move with arrows, close with Escape, focus returns to
+   the button).
+6. **Given** the visitor picks Light or Dark in the Theme menu **When** they reload or open another
+   page in the same browser **Then** a first-party `portal-theme` cookie holds `light` or `dark`,
+   the server-rendered HTML already carries the matching `data-theme` on `<html>`, and no frame
+   paints in the other mode (checked with JavaScript disabled for the server markup and with a
+   Playwright paint check for the first frame).
+7. **Given** the visitor chose System default (`portal-theme=system` or no cookie) **When** the page
+   first loads under an operating system set to dark **Then** an inline script in `<head>` resolves
+   `prefers-color-scheme` before first paint so the first frame is dark; **and when** the
+   operating system switches between light and dark while the page is open **Then** the portal
+   follows it live without a reload.
+8. **Given** the admin set the spec 013 site mode to Always dark and a visitor has no
+   `portal-theme` cookie **When** the visitor opens the portal **Then** it renders dark with Dark
+   checked in the Theme menu; **and when** the visitor picks Light **Then** that browser renders
+   light from then on while a second browser with no cookie still renders dark.
+9. **Given** a `portal-theme` cookie with an unknown or tampered value (for example `purple` or
+   `"><script>`) **When** a page is requested **Then** the server renders as System default, the
+   value is never echoed into the HTML, the Theme menu shows System default checked, and the next
+   choice the visitor makes overwrites the cookie.
+10. **Given** the restyled portal **When** the Playwright visual tests run for the home page, an API
+    page and My apps in light and dark **Then** they match baselines committed beside the e2e tests;
+    **and when** the lint check scans `packages/ui` and `apps/portal/components` **Then** it finds no
+    hard-coded hex colour, radius or font outside the token variables; **and** the quickstart still
+    reaches a working portal in under five minutes.
 
 ## Out of scope
+- **An upgrade path.** The old default theme and old UI styling are discarded outright (decision 2):
+  no migration of saved values, no "customised versus uncustomised" handling, no importable
+  old-defaults theme file and no release-note before/after screenshots.
 - **Developer-journey UX changes** (spec 2 of the review, built after this one): the home hero and
   section builder, the three-column API page, the product page, the richer My apps list, the
   Get started checklist, the welcome panel and the admin overview cards. This spec restyles today's
   layouts; it does not move or add page sections.
-- **Renaming, removing or adding theme tokens.** Token names stay as in `docs/design/tokens.md`
-  and spec 013 so customer themes keep working (decision 1). See Open questions for the prototype's
-  extra variables.
-- **An opt-in switch or a Classic/New preset choice** in Admin → Theme. Decision 2 rejected both;
-  the old look comes back only by importing the theme file.
-- **Theme editor changes.** Admin → Theme keeps its spec 013 fields, warnings and import/export.
+- **Renaming or removing theme tokens.** Existing names in `docs/design/tokens.md` and spec 013 stay
+  (decision 1); the only additions are the prototype's code, method, proposal and hover-shadow
+  tokens in criterion 4.
+- **Other Admin → Theme changes.** Beyond the new token fields, the editor keeps its spec 013
+  layout, warnings and import/export. No Classic/New preset or opt-in switch (decision 2).
+- **Syncing the Theme choice across devices** for signed-in users. The cookie is per browser.
 - **Admin sidebar renaming** (API catalog / Manage APIs). An open thread in the design doc, settled
   in spec 2.
 - **The phone header overflow** seen in the prototype at 390px. Checked and fixed in spec 2 if it
@@ -119,26 +125,17 @@ get it back by importing one theme file.
 - **Custom JavaScript or header/footer HTML.** Still excluded by spec 013.
 
 ## Open questions
-- [ ] **Site mode versus the Theme menu.** Spec 013 lets the admin set the site to System, Always light
-  or Always dark. Proposed default: the admin setting is the starting mode for a visitor with no
-  saved choice, and the Theme menu still appears and overrides it per browser; Always light/dark
-  only change which item is checked first. Alternative: hide the menu when the admin forces a mode.
-  — Elango
-- [ ] **"Never customised" for a partly edited theme.** Proposed default: only token values the admin
-  never saved move to the new defaults; any value they saved is kept. Alternative: any saved theme
-  keeps all of the old values. — Elango, then tech lead
-- [ ] **Prototype-only variables.** The prototype uses names that are not in `tokens.md` today
-  (`--code-bg`, `--code-fg`, `--m-get`/`--m-post`/`--m-patch`/`--m-delete` and their `-bg` pairs,
-  `--proposal`, `--hover-shadow`). With token names unchanged, are these internal component
-  variables derived from existing tokens, not editable in Admin → Theme? — tech lead, with the UI designer
-- [ ] **Where the screenshots and old-defaults file live.** Proposed: the theme file in `deploy/themes/`
-  (or `docs/`) in the repo, linked from the Changeset/release notes, with screenshots captured by
-  the Playwright visual tests. — tech lead
-- [ ] **Theme choice storage.** Proposed: `localStorage` per browser, with an inline script setting
-  `data-theme` before first paint so criterion 5 has no flash. Signed-in users do not sync the choice
-  across devices. — tech lead
-- [ ] **Static demo on Vercel (spec 002).** Proposed: the demo shows the new defaults and the Theme
-  menu like any fresh install. — Elango
+- [ ] **Light `--proposal` fails contrast.** The prototype's white `--proposal-fg` on `#d97706` is
+  3.19:1, below criterion 3. Proposed: darken light `--proposal` to `#b45309` (about 5:1); the dark
+  pair (11.9:1) stays. — UI designer
+- [ ] **Reading the cookie in the root layout makes every route dynamic** in Next.js, including pages
+  that render statically today and the static Vercel demo (spec 002), which must show the new
+  defaults (decision 6). Is that cost acceptable, or should static pages ship System default and let
+  the inline script apply the cookie before first paint? — tech lead
+- [ ] **One pull request.** New tokens, editor fields, cookie rendering, Theme menu, component restyle
+  and visual baselines are a large diff. If the technical design finds it too big, proposed split:
+  029a tokens, Theme menu and cookie (criteria 1–3 and 5–9); 029b public token fields in
+  Admin → Theme (criterion 4). — tech lead
 
 ---
 <!-- Sections below are filled by later stages. -->
