@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: ready   # draft → ready → designed → building → testing → uat → review → approved → done
+status: designed   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -141,12 +141,113 @@ and proposal colours in Admin → Theme like any other token.
 <!-- Sections below are filled by later stages. -->
 
 ## Technical design  _(tech-lead)_
-Components · API contract · Data model · Adapter calls · Risks
+ADR: [0022 — Visitor theme choice is a cookie the server renders](../adr/0022-visitor-theme-cookie-rendered-by-the-server.md).
+Builds on [ADR 0016](../adr/0016-theme-stored-in-postgres-served-as-runtime-css.md).
+
+**Answers to the open questions.**
+- *Dynamic routes:* no new cost. The root layout already calls `cookies()` (session and
+  `fetchPublicTheme`) and fetches `/v1/theme` with `no-store`, so every route is already dynamic.
+  The Vercel demo is a Next.js server build (ADR 0004), not a static export, so it reads the
+  cookie the same way. No "static pages ship System" fallback is needed.
+- *One pull request:* keep one spec and one PR. Criterion 4 is about 15 typed fields in
+  `@portal/theme` plus editor rows that the existing loop renders; splitting would ship the new
+  defaults with uneditable code and method colours. Tasks are ordered so the token work lands first.
+- *Light `--proposal`:* the design defaults below use `#b45309` (5.02:1 with white). The UI
+  designer may pick another value, but it must pass the criterion 3 check. Every other prototype
+  pair was measured at 4.76:1 or above in both modes.
+
+### Components
+| Where | Change |
+| --- | --- |
+| `packages/theme` | New default palette, new colour keys, `hoverShadow`, merged reads, contrast pairs, CSS generator always emits the OS media block. |
+| `packages/ui/src/styles.css`, `tailwind-preset.ts`, `index.tsx` | New default tokens (light + full dark), Inter first, `--radius: 6px`, type scale and spacing from the prototype (lines 99–148), components restyled to use tokens only. The existing unit test keeps `styles.css` equal to `DEFAULT_THEME`. |
+| `apps/server/src/theme.ts` | No new routes. Reads fill missing new keys from the default; `theme.css` renders the new variables. |
+| `apps/portal/app/layout.tsx` | Read the `portal-theme` cookie, resolve the mode, render `data-theme` and the inline head script. |
+| `apps/portal/components/theme-menu.tsx` (new) | Header "Theme" menu (System default / Light / Dark), replacing the light/dark toggle in `header.tsx`, shown in the public header and the admin top bar. |
+| `apps/portal/components/theme-editor.tsx` | Light and dark rows for the new tokens, same validation, preview and contrast warnings. |
+| Method badges, code panels, proposal badge, cards | Read `--m-<method>`, `--m-<method>-bg`, `--code-*`, `--proposal*`, `--hover-shadow`. No hex literals. |
+| `apps/portal/eslint` config | Rule that rejects hex colours, px radii and font-family literals in `packages/ui/src` and `apps/portal/components` (`no-restricted-syntax` on string and template literals; `styles.css` and tests are exempt). |
+
+### API contract
+No new paths. `apps/server/openapi.yaml` changes are schema-only and backwards compatible:
+- `ThemeColors` gains optional properties `codeBg`, `codeFg`, `codeMuted`, `codeBorder`,
+  `proposal`, `proposalFg`, `mGet`, `mGetBg`, `mPost`, `mPostBg`, `mPatch`, `mPatchBg`, `mDelete`,
+  `mDeleteBg` (all `ThemeColor`, six-digit hex) and `hoverShadow` (new `ThemeShadowColor`,
+  eight-digit `#rrggbbaa`). Required keys stay the nine spec 013 keys. Every response
+  (`GET /v1/admin/theme`, `PUT`, `DELETE`, export) always carries all 24 keys. On
+  `PUT /v1/admin/theme` and `POST /v1/admin/theme/import`, a missing new key is filled from the
+  shipped default; a present one is validated like any colour (`400 /problems/validation`,
+  pointer `/values/colors/<mode>/<key>`). Export `version` stays `1`.
+- `GET /v1/theme.css` now always emits the dark block under both
+  `@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) }` and
+  `:root[data-theme=dark]`, whatever `defaultMode` is. `defaultMode` only decides the mode for a
+  visitor with no `portal-theme` cookie (portal side).
+- Variable names: `codeBg` → `--code-bg`, `mGetBg` → `--m-get-bg`, `proposalFg` → `--proposal-fg`,
+  `hoverShadow` → `--hover-shadow: 0 4px 14px <value>` (geometry fixed, colour and alpha editable).
+- `ThemeFont` default becomes `inter`; `radius` default `6`.
+
+The `portal-theme` cookie is portal-only. The browser sets it from the Theme menu; no API call.
+
+### Data model
+None. `theme_settings.values` is `jsonb` (ADR 0016). No migration: per decision 2 a stored theme is
+not converted. `loadTheme` and the import/PUT parsers merge `DEFAULT_THEME` under the stored or
+sent values per mode before validation, so a spec 013 saved theme keeps its nine colours and gets
+the new defaults for the new keys instead of failing validation and dropping to the default.
+
+### Mode resolution (portal)
+1. Cookie `portal-theme`, parsed by an allow-list: `light` | `dark` | `system`. Anything else
+   (including tampered values) is treated as absent and never written into HTML.
+2. `choice = cookie ?? site defaultMode` (the spec 013 value). The menu checks `choice`.
+3. `choice` `light`/`dark` → server renders `<html data-theme="light|dark">`. `system` → no
+   `data-theme`; the CSS media block paints the right mode on the first frame with no script.
+4. Inline `<head>` script (a fixed string, under 600 bytes, no interpolated values): reads the
+   cookie with the same allow-list, sets or removes `data-theme` if it disagrees with the markup
+   (a cached HTML page), and sets `style.colorScheme` to the resolved mode. A `matchMedia` change
+   listener keeps `colorScheme` current; colours already follow the OS through CSS.
+5. Choosing in the menu writes `portal-theme=<v>; Path=/; Max-Age=31536000; SameSite=Lax`
+   (+ `Secure` on https), then updates `data-theme` immediately. Not `HttpOnly`, because the
+   browser writes it; it holds no secret.
+6. `useColorMode` keeps working (it reads `data-theme` then `matchMedia`).
+7. Admin isolation (ADR 0016) is unchanged: `theme.css` is still not linked under `/admin`, so
+   `styles.css` must carry the same full dark palette and the admin uses the same cookie.
+
+### Adapter calls
+None.
+
+### Risks and how to test them
+- **Flash of the wrong mode.** Playwright: set the cookie, load with JS disabled and assert
+  `data-theme` in the HTML; with JS, assert the first-paint background via
+  `page.evaluate(() => getComputedStyle(document.body).backgroundColor)` in an init script.
+  `emulateMedia({ colorScheme: 'dark' })` for System, and toggle it mid-page for live follow.
+- **Cookie injection.** Unit test the parser; e2e with `purple` and `"><script>` asserts System is
+  checked and the raw value is absent from the HTML.
+- **Old saved themes break.** `@portal/theme` unit test: a stored nine-key value merges and
+  validates; server integration test: a pre-029 row still serves its primary colour.
+- **Light-only leftovers in dark.** Lint rule for hex literals, plus an e2e check over the
+  criterion 2 pages that every element's computed background, border and text colour is in the
+  dark palette set (or transparent).
+- **Contrast regressions.** A unit test in `@portal/theme` asserts every `CONTRAST_PAIRS` entry
+  ≥ 4.5 for `DEFAULT_THEME` in both modes, and a second test parses `styles.css` for the static
+  pairs in `docs/design/tokens.md` (destructive, success, warning on their subtle surfaces).
+  Both run in `pnpm test`, so CI fails on a drop.
+- **Visual baseline churn.** Baselines are committed per platform from the Linux CI image only
+  (`--update-snapshots` in the Playwright container) to avoid font-rendering diffs.
+- **Scalar reference.** The `--scalar-*` mappings stay; check the Try it panel in dark.
 
 ### Tasks
-- [ ] [backend] …
-- [ ] [frontend] …
-- [ ] [qa] …
+- [ ] [backend] `@portal/theme`: add the 15 new keys to the types, `COLOR_CSS`, validation (six-digit hex; `hoverShadow` eight-digit) and `canonicalTheme`; replace `DEFAULT_THEME` with the prototype light and dark values (light `proposal` `#b45309`), `font: 'inter'`, `radius: 6`.
+- [ ] [backend] `@portal/theme`: merge defaults under missing new keys in `parseThemeWrite` and a new `withDefaults()` used by `loadTheme`; `renderThemeCss` always emits the media block and renders `--hover-shadow`.
+- [ ] [backend] `@portal/theme`: add the criterion 3 pairs to `CONTRAST_PAIRS` (code-fg and code-muted on code-bg, proposal-fg on proposal, each method on its bg) and a unit test that the default passes in both modes.
+- [ ] [backend] Server: theme tests for a pre-029 stored row, a PUT and an import without the new keys, and a bad `mGet` value (problem+json pointer).
+- [ ] [frontend] `packages/ui`: new tokens in `styles.css` (light, OS-dark and forced-dark blocks with the full dark palette, type scale, spacing, shadows), Tailwind preset entries for the new tokens, restyled components; keep the `styles.css` = `DEFAULT_THEME` test green.
+- [ ] [frontend] Method badges, code panels, proposal badge and card hover use the new variables; remove every hex, px-radius and font literal from `packages/ui/src` and `apps/portal/components`; add the ESLint rule.
+- [ ] [frontend] Root layout: allow-list cookie parse, resolve `choice`, render `data-theme`, add the fixed inline head script; `lib/theme-mode.ts` holds the parser and resolver with unit tests.
+- [ ] [frontend] `theme-menu.tsx`: "Theme" button with a radio menu (System default / Light / Dark), full keyboard support, writes the cookie; replace the toggle in the public header and admin top bar.
+- [ ] [frontend] Theme editor: light and dark rows for the new tokens grouped as Code, HTTP methods, Proposal, Hover shadow; contrast warnings for the new pairs; preview and import/export carry them.
+- [ ] [qa] e2e: criteria 1 and 2 computed-style checks on a fresh quickstart, including the dark leftover scan and no third-party font request.
+- [ ] [qa] e2e: criteria 5–9 Theme menu keyboard, cookie, JS-disabled markup, first-paint check, OS switch live, site mode Always dark with two browser contexts, tampered cookie.
+- [ ] [qa] e2e: criterion 4 save `--m-get` `#0000ff` and see the GET badge colour; export/import round-trip with the new keys.
+- [ ] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
 
 ## UX  _(ui-designer)_
 Summary + link to `docs/design/029-*.md`
