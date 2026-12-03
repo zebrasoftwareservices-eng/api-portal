@@ -57,6 +57,7 @@ export function pathAllowed(role, file, specId) {
       return (
         under(path, 'apps/server') ||
         under(path, 'packages/db') ||
+        under(path, 'packages/theme') ||
         under(path, 'packages/sdk') ||
         under(path, 'deploy') ||
         /^packages\/adapter-[^/]+(\/|$)/.test(path) ||

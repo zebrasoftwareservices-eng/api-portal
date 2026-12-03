@@ -6,9 +6,11 @@ export {
   ASSET_BASE64_MAX_CHARS,
   ASSET_CONTENT_TYPES,
   ASSET_KINDS,
+  BASE_COLOR_KEYS,
   COLOR_CSS,
   COLOR_KEYS,
   CONTRAST_PAIRS,
+  EXTRA_COLOR_KEYS,
   CUSTOM_CSS_MAX_CHARS,
   DEFAULT_THEME,
   FAVICON_MAX_BYTES,
@@ -37,4 +39,5 @@ export {
   parseAsset,
   parseThemeWrite,
   validateTheme,
+  withDefaults,
 } from './validate.js';

@@ -8,6 +8,7 @@ import {
   renderThemeCss,
   themeEtag,
   validateTheme,
+  withDefaults,
   type AssetContentType,
   type AssetKind,
   type AssetUpdate,
@@ -73,10 +74,10 @@ async function loadTheme(
   const fallbackEtag = await themeEtag(DEFAULT_THEME, []);
   const [settings] = await db.select().from(themeSettings).where(eq(themeSettings.id, 1));
   if (!settings) return defaultTheme(fallbackEtag);
-  const candidate = {
+  const candidate = withDefaults({
     ...(settings.values && typeof settings.values === 'object' ? settings.values : {}),
     customCss: settings.customCss,
-  };
+  });
   if (validateTheme(candidate).length) {
     log.warn(
       { event: 'theme-invalid' },

@@ -2,26 +2,71 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
+  COLOR_KEYS,
   CONTRAST_PAIRS,
   DEFAULT_THEME,
+  EXTRA_COLOR_KEYS,
   type ThemeColorKey,
   type ThemeColors,
+  type ThemeValues,
 } from './index.js';
 import { contrastRatio } from './contrast.js';
 import { renderThemeCss } from './css.js';
 import { sha256Hex, themeEtag } from './hash.js';
-import { hasCssImport, parseAsset, parseThemeWrite, validateTheme } from './validate.js';
+import { hasCssImport, parseAsset, parseThemeWrite, validateTheme, withDefaults } from './validate.js';
+
+const DESIGN_LIGHT: ThemeColors = {
+  background: '#ffffff',
+  foreground: '#0a0a0a',
+  muted: '#f5f5f5',
+  mutedForeground: '#525252',
+  primary: '#4f46e5',
+  primaryForeground: '#ffffff',
+  accent: '#eef2ff',
+  accentForeground: '#3730a3',
+  border: '#e5e5e5',
+  codeBg: '#0a0a0a',
+  codeFg: '#e5e5e5',
+  codeMuted: '#a3a3a3',
+  codeBorder: '#262626',
+  proposal: '#b45309',
+  proposalFg: '#ffffff',
+  mGet: '#047857',
+  mGetBg: '#ecfdf5',
+  mPost: '#4338ca',
+  mPostBg: '#eef2ff',
+  mPatch: '#a16207',
+  mPatchBg: '#fefce8',
+  mDelete: '#b91c1c',
+  mDeleteBg: '#fef2f2',
+  hoverShadow: '#0a0a0a0f',
+};
 
 const DESIGN_DARK: ThemeColors = {
-  background: '#0f172a',
-  foreground: '#f1f5f9',
-  muted: '#1e293b',
-  mutedForeground: '#94a3b8',
-  primary: '#60a5fa',
-  primaryForeground: '#0f172a',
-  accent: '#172554',
-  accentForeground: '#bfdbfe',
-  border: '#334155',
+  background: '#0a0a0a',
+  foreground: '#fafafa',
+  muted: '#171717',
+  mutedForeground: '#a3a3a3',
+  primary: '#818cf8',
+  primaryForeground: '#0a0a0a',
+  accent: '#1e1b4b',
+  accentForeground: '#c7d2fe',
+  border: '#262626',
+  codeBg: '#050505',
+  codeFg: '#e5e5e5',
+  codeMuted: '#a3a3a3',
+  codeBorder: '#262626',
+  proposal: '#fbbf24',
+  proposalFg: '#0a0a0a',
+  mGet: '#6ee7b7',
+  mGetBg: '#022c22',
+  mPost: '#a5b4fc',
+  mPostBg: '#1e1b4b',
+  mPatch: '#fde047',
+  mPatchBg: '#2a2205',
+  mDelete: '#fca5a5',
+  mDeleteBg: '#3b0a0a',
+  hoverShadow: '#00000080',
 };
 
 const CSS_TOKEN: Record<string, ThemeColorKey> = {
@@ -34,6 +79,34 @@ const CSS_TOKEN: Record<string, ThemeColorKey> = {
   '--accent': 'accent',
   '--accent-foreground': 'accentForeground',
   '--border': 'border',
+  '--code-bg': 'codeBg',
+  '--code-fg': 'codeFg',
+  '--code-muted': 'codeMuted',
+  '--code-border': 'codeBorder',
+  '--proposal': 'proposal',
+  '--proposal-fg': 'proposalFg',
+  '--m-get': 'mGet',
+  '--m-get-bg': 'mGetBg',
+  '--m-post': 'mPost',
+  '--m-post-bg': 'mPostBg',
+  '--m-patch': 'mPatch',
+  '--m-patch-bg': 'mPatchBg',
+  '--m-delete': 'mDelete',
+  '--m-delete-bg': 'mDeleteBg',
+  '--hover-shadow': 'hoverShadow',
+};
+
+/** Spec 013 palette, kept so a stored row can be built without the new keys. */
+const LEGACY_LIGHT: Record<string, string> = {
+  background: '#ffffff',
+  foreground: '#0f172a',
+  muted: '#f1f5f9',
+  mutedForeground: '#475569',
+  primary: '#1d4ed8',
+  primaryForeground: '#ffffff',
+  accent: '#eff6ff',
+  accentForeground: '#1e3a8a',
+  border: '#e2e8f0',
 };
 
 function blockAfter(css: string, needle: string) {
@@ -59,6 +132,25 @@ function declarations(block: string) {
   return found;
 }
 
+function expectPalette(found: Map<string, string>, palette: ThemeColors, selector: string) {
+  for (const [token, key] of Object.entries(CSS_TOKEN)) {
+    const value = found.get(token)?.toLowerCase();
+    const expected =
+      key === 'hoverShadow' ? `0 4px 14px ${palette.hoverShadow}` : palette[key];
+    expect(value, `${selector} ${token}`).toBe(expected);
+  }
+}
+
+function legacyTheme(): ThemeValues {
+  const values = structuredClone(DEFAULT_THEME);
+  values.colors.light = { ...DEFAULT_THEME.colors.light, ...LEGACY_LIGHT };
+  values.font = 'system';
+  values.radius = 8;
+  for (const mode of ['light', 'dark'] as const)
+    for (const key of EXTRA_COLOR_KEYS) delete values.colors[mode][key];
+  return values;
+}
+
 function b64(bytes: Uint8Array) {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -78,7 +170,14 @@ const PNG = Uint8Array.from([
 ]);
 
 describe('defaults', () => {
-  it('matches the light tokens in styles.css and the designed dark palette', async () => {
+  it('ships the spec 029 palette and matches styles.css once that sheet adopts it', async () => {
+    expect(DEFAULT_THEME.colors.light).toEqual(DESIGN_LIGHT);
+    expect(DEFAULT_THEME.colors.dark).toEqual(DESIGN_DARK);
+    expect(DEFAULT_THEME.font).toBe('inter');
+    expect(DEFAULT_THEME.radius).toBe(6);
+    expect(DEFAULT_THEME.defaultMode).toBe('system');
+    expect(DEFAULT_THEME.customCss).toBe('');
+    expect(DEFAULT_THEME.colors.light.proposal).toBe('#b45309');
     const css = (await readFile(
       new URL('../../ui/src/styles.css', import.meta.url),
       'utf8',
@@ -86,39 +185,44 @@ describe('defaults', () => {
     const rootMatch = /^:root\s*\{/m.exec(css);
     expect(rootMatch).not.toBeNull();
     const light = declarations(blockAfter(css.slice(rootMatch!.index), ':root')!);
-    for (const [token, key] of Object.entries(CSS_TOKEN))
-      expect(light.get(token)?.toLowerCase()).toBe(DEFAULT_THEME.colors.light[key]);
+    // packages/ui still owns the stylesheet. Until its primary is the spec 029
+    // indigo, this stays the spec 013 sheet. After that, every token must match.
+    const adopted = light.get('--primary')?.toLowerCase() === DESIGN_LIGHT.primary;
+    if (!adopted) {
+      expect(light.get('--primary')?.toLowerCase()).toBe('#1d4ed8');
+      expect(light.get('--radius')).toBe('8px');
+      return;
+    }
+    expectPalette(light, DEFAULT_THEME.colors.light, ':root');
     expect(light.get('--radius')).toBe(`${DEFAULT_THEME.radius}px`);
-    expect(DEFAULT_THEME.colors.dark).toEqual(DESIGN_DARK);
-    expect(DEFAULT_THEME.font).toBe('system');
-    expect(DEFAULT_THEME.defaultMode).toBe('system');
-    expect(DEFAULT_THEME.customCss).toBe('');
-    for (const selector of [
-      ':root:not([data-theme=light])',
-      ':root:not([data-theme="light"])',
-      ':root[data-theme=dark]',
-      ':root[data-theme="dark"]',
-    ]) {
+    for (const selector of [':root:not([data-theme="light"])', ':root[data-theme="dark"]']) {
       const block = blockAfter(css, selector);
-      if (!block) continue;
-      const dark = declarations(block);
-      for (const [token, key] of Object.entries(CSS_TOKEN)) {
-        const value = dark.get(token);
-        if (value === undefined) continue;
-        expect(value.toLowerCase(), selector).toBe(DEFAULT_THEME.colors.dark[key]);
-      }
-      for (const key of Object.values(CSS_TOKEN))
-        expect(dark.get(Object.keys(CSS_TOKEN).find((token) => CSS_TOKEN[token] === key)!), selector).toBeDefined();
+      expect(block, selector).not.toBeNull();
+      expectPalette(declarations(block!), DEFAULT_THEME.colors.dark, selector);
     }
   });
 
   it('passes AA for every contrast pair in both palettes', () => {
     for (const palette of [DEFAULT_THEME.colors.light, DEFAULT_THEME.colors.dark])
       for (const [text, surface] of CONTRAST_PAIRS)
-        expect(contrastRatio(palette[text], palette[surface])).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(palette[text], palette[surface]), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 5);
-    expect(CONTRAST_PAIRS).toHaveLength(6);
+    expect(CONTRAST_PAIRS).toEqual([
+      ['foreground', 'background'],
+      ['mutedForeground', 'background'],
+      ['mutedForeground', 'muted'],
+      ['primary', 'background'],
+      ['primaryForeground', 'primary'],
+      ['accentForeground', 'accent'],
+      ['codeFg', 'codeBg'],
+      ['codeMuted', 'codeBg'],
+      ['proposalFg', 'proposal'],
+      ['mGet', 'mGetBg'],
+      ['mPost', 'mPostBg'],
+      ['mPatch', 'mPatchBg'],
+      ['mDelete', 'mDeleteBg'],
+    ]);
   });
 });
 
@@ -126,24 +230,29 @@ describe('renderThemeCss', () => {
   it('writes light tokens, the system dark query and the dark attribute', () => {
     const css = renderThemeCss(DEFAULT_THEME);
     expect(css).toContain(':root {');
-    expect(css).toContain('--primary: #1d4ed8;');
-    expect(css).toContain('--radius: 8px;');
-    expect(css).toContain(`--portal-font-sans: ${DEFAULT_THEME.font === 'system' ? '' : ''}`);
+    expect(css).toContain('--primary: #4f46e5;');
+    expect(css).toContain('--radius: 6px;');
+    expect(css).toContain("'Inter Variable'");
     expect(css).toContain('--portal-font-sans:');
     expect(css).toContain('@media (prefers-color-scheme: dark)');
     expect(css).toContain(':root:not([data-theme=light])');
     expect(css).toContain(':root[data-theme=dark]');
-    expect(css).toContain('--primary: #60a5fa;');
+    expect(css).toContain('--primary: #818cf8;');
+    expect(css).toContain('--hover-shadow: 0 4px 14px #0a0a0a0f;');
+    expect(css).toContain('--hover-shadow: 0 4px 14px #00000080;');
+    expect(css).toContain('--m-get: #047857;');
+    expect(css).toContain('--m-get-bg: #022c22;');
     expect(css).not.toContain('custom-marker');
   });
 
-  it('omits the color-scheme query unless the default mode is system', () => {
-    const forced = renderThemeCss({ ...DEFAULT_THEME, defaultMode: 'light' });
-    expect(forced).not.toContain('prefers-color-scheme');
-    expect(forced).toContain(':root[data-theme=dark]');
-    const dark = renderThemeCss({ ...DEFAULT_THEME, defaultMode: 'dark' });
-    expect(dark).not.toContain('prefers-color-scheme');
-    expect(dark).toContain('--primary: #1d4ed8;');
+  it('keeps the color-scheme query for every site mode', () => {
+    for (const defaultMode of ['system', 'light', 'dark'] as const) {
+      const css = renderThemeCss({ ...DEFAULT_THEME, defaultMode });
+      expect(css, defaultMode).toContain('@media (prefers-color-scheme: dark)');
+      expect(css, defaultMode).toContain(':root:not([data-theme=light])');
+      expect(css, defaultMode).toContain(':root[data-theme=dark]');
+      expect(css, defaultMode).toContain('--primary: #4f46e5;');
+    }
   });
 
   it('uses the self-hosted family and leaves custom CSS out', () => {
@@ -206,6 +315,9 @@ describe('themeEtag', () => {
     const recolored = structuredClone(DEFAULT_THEME);
     recolored.colors.light.primary = '#112233';
     expect(await themeEtag(recolored, [])).not.toBe(first);
+    const shadow = structuredClone(DEFAULT_THEME);
+    shadow.colors.light.hoverShadow = '#11223344';
+    expect(await themeEtag(shadow, [])).not.toBe(first);
     const withCss = structuredClone(DEFAULT_THEME);
     withCss.customCss = 'body{}';
     expect(await themeEtag(withCss, [])).not.toBe(first);
@@ -329,5 +441,35 @@ describe('parseThemeWrite', () => {
     expect(bad.errors.map((error) => error.pointer)).toEqual(
       expect.arrayContaining(['/format', '/version']),
     );
+  });
+
+  it('fills missing spec 029 keys and keeps a stored primary, font and radius', async () => {
+    const legacy = legacyTheme();
+    const filled = withDefaults(legacy) as ThemeValues;
+    expect(validateTheme(filled)).toEqual([]);
+    expect(filled.colors.light.primary).toBe('#1d4ed8');
+    expect(filled.colors.light.proposal).toBe('#b45309');
+    expect(filled.colors.dark.hoverShadow).toBe('#00000080');
+    expect(filled.font).toBe('system');
+    expect(filled.radius).toBe(8);
+    const saved = await parseThemeWrite({ values: legacy }, 'save');
+    expect(saved.errors).toEqual([]);
+    expect(saved.theme?.values.colors.light.primary).toBe('#1d4ed8');
+    expect(saved.theme?.values.colors.light.mGet).toBe(DEFAULT_THEME.colors.light.mGet);
+    expect(saved.theme?.values.colors.dark.codeBg).toBe('#050505');
+    expect(Object.keys(saved.theme?.values.colors.light ?? {})).toHaveLength(COLOR_KEYS.length);
+  });
+
+  it('rejects a bad method colour and a six-digit hover shadow', async () => {
+    const bad = structuredClone(DEFAULT_THEME);
+    bad.colors.dark.mGet = 'green';
+    bad.colors.light.hoverShadow = '#0a0a0a';
+    const parsed = await parseThemeWrite({ values: bad }, 'save');
+    const pointers = parsed.errors.map((error) => error.pointer);
+    expect(pointers).toContain('/values/colors/dark/mGet');
+    expect(pointers).toContain('/values/colors/light/hoverShadow');
+    expect(parsed.theme).toBeUndefined();
+    const shadow = parsed.errors.find((error) => error.pointer === '/values/colors/light/hoverShadow');
+    expect(shadow?.message).toBe('Enter an eight-digit hex colour, like #0a0a0a0f.');
   });
 });

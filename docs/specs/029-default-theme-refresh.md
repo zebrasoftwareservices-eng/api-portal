@@ -235,10 +235,10 @@ None.
 - **Scalar reference.** The `--scalar-*` mappings stay; check the Try it panel in dark.
 
 ### Tasks
-- [ ] [backend] `@portal/theme`: add the 15 new keys to the types, `COLOR_CSS`, validation (six-digit hex; `hoverShadow` eight-digit) and `canonicalTheme`; replace `DEFAULT_THEME` with the prototype light and dark values (light `proposal` `#b45309`), `font: 'inter'`, `radius: 6`.
-- [ ] [backend] `@portal/theme`: merge defaults under missing new keys in `parseThemeWrite` and a new `withDefaults()` used by `loadTheme`; `renderThemeCss` always emits the media block and renders `--hover-shadow`.
-- [ ] [backend] `@portal/theme`: add the criterion 3 pairs to `CONTRAST_PAIRS` (code-fg and code-muted on code-bg, proposal-fg on proposal, each method on its bg) and a unit test that the default passes in both modes.
-- [ ] [backend] Server: theme tests for a pre-029 stored row, a PUT and an import without the new keys, and a bad `mGet` value (problem+json pointer).
+- [x] [backend] `@portal/theme`: add the 15 new keys to the types, `COLOR_CSS`, validation (six-digit hex; `hoverShadow` eight-digit) and `canonicalTheme`; replace `DEFAULT_THEME` with the prototype light and dark values (light `proposal` `#b45309`), `font: 'inter'`, `radius: 6`.
+- [x] [backend] `@portal/theme`: merge defaults under missing new keys in `parseThemeWrite` and a new `withDefaults()` used by `loadTheme`; `renderThemeCss` always emits the media block and renders `--hover-shadow`.
+- [x] [backend] `@portal/theme`: add the criterion 3 pairs to `CONTRAST_PAIRS` (code-fg and code-muted on code-bg, proposal-fg on proposal, each method on its bg) and a unit test that the default passes in both modes.
+- [x] [backend] Server: theme tests for a pre-029 stored row, a PUT and an import without the new keys, and a bad `mGet` value (problem+json pointer).
 - [ ] [frontend] `packages/ui`: new tokens in `styles.css` (light, OS-dark and forced-dark blocks with the full dark palette, type scale, spacing, shadows), Tailwind preset entries for the new tokens, restyled components; keep the `styles.css` = `DEFAULT_THEME` test green.
 - [ ] [frontend] Method badges, code panels, proposal badge and card hover use the new variables; remove every hex, px-radius and font literal from `packages/ui/src` and `apps/portal/components`; add the ESLint rule.
 - [ ] [frontend] Root layout: allow-list cookie parse, resolve `choice`, render `data-theme`, add the fixed inline head script; `lib/theme-mode.ts` holds the parser and resolver with unit tests.
@@ -269,6 +269,8 @@ Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme
   5.0:1); new `--portal-text-code` (13px) and `--portal-text-hero` (44px, 32px at 375px).
 
 ## Build notes  _(backend-developer, frontend-developer)_
+
+**Backend (2026-12-03).** `@portal/theme` ships the spec 029 light and dark palette (`font: inter`, radius 6, light proposal `#b45309`) and the 15 new keys. Save, import and `loadTheme` fill a missing new key from that default and reject a bad present value (`/values/colors/<mode>/<key>`; `hoverShadow` is eight-digit). `GET /v1/theme.css` always emits the OS dark media block and `--hover-shadow: 0 4px 14px <value>`. A pre-029 row keeps its nine colours, font and radius. QA: `packages/ui/src/styles.css` is still the spec 013 sheet; the theme drift test requires every token to match `DEFAULT_THEME` once `--primary` is `#4f46e5`. Portal unit tests that expect radius 8, font `system`, or no media query on a light site mode need the frontend pass. `@portal/theme` lint, typecheck and unit tests passed. `@portal/server` lint and typecheck passed. This machine has no container runtime, so the server theme integration tests did not run here.
 
 ## Test report  _(qa-tester)_
 Commit tested: `<sha>` · Portal: `<url from worktree-compose env>`

@@ -5,6 +5,8 @@ import {
   ASSET_KINDS,
   COLOR_KEYS,
   CUSTOM_CSS_MAX_CHARS,
+  DEFAULT_THEME,
+  EXTRA_COLOR_KEYS,
   FAVICON_MAX_BYTES,
   LOGO_MAX_BYTES,
   THEME_FONTS,
@@ -14,6 +16,7 @@ import {
   type ParsedAsset,
   type ParsedThemeWrite,
   type ThemeColors,
+  type ThemeColorKey,
   type ThemeFont,
   type ThemeMode,
   type ThemeValues,
@@ -21,6 +24,7 @@ import {
 } from './types.js';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+const HEX8 = /^#[0-9a-fA-F]{8}$/;
 const MODES = ['system', 'light', 'dark'] as const;
 const LIMITS: Record<AssetKind, number> = {
   logo: LOGO_MAX_BYTES,
@@ -55,6 +59,21 @@ export function hasCssImport(css: string) {
   return /@import/i.test(cssWithoutComments(css));
 }
 
+function isColorKey(key: string): key is ThemeColorKey {
+  return (COLOR_KEYS as readonly string[]).includes(key);
+}
+
+function colorMessage(key: ThemeColorKey) {
+  return key === 'hoverShadow'
+    ? 'Enter an eight-digit hex colour, like #0a0a0a0f.'
+    : 'Enter a six-digit hex colour, like #1d4ed8.';
+}
+
+function colorOk(key: ThemeColorKey, value: unknown) {
+  if (typeof value !== 'string') return false;
+  return key === 'hoverShadow' ? HEX8.test(value) : HEX.test(value);
+}
+
 function colorErrors(palette: unknown, pointer: string) {
   const errors: FieldError[] = [];
   if (!isRecord(palette)) {
@@ -62,18 +81,43 @@ function colorErrors(palette: unknown, pointer: string) {
     return errors;
   }
   for (const key of COLOR_KEYS) {
-    const value = palette[key];
-    if (typeof value !== 'string' || !HEX.test(value))
+    if (!colorOk(key, palette[key]))
       errors.push({
         pointer: `${pointer}/${key}`,
-        message: 'Enter a six-digit hex colour, like #1d4ed8.',
+        message: colorMessage(key),
       });
   }
   for (const key of Object.keys(palette)) {
-    if (!COLOR_KEYS.includes(key as (typeof COLOR_KEYS)[number]))
+    if (!isColorKey(key))
       errors.push({ pointer: `${pointer}/${key}`, message: 'Unknown colour.' });
   }
   return errors;
+}
+
+/**
+ * Copy the shipped default under spec 029 keys that the document does not
+ * mention. A present key is left alone so validation can reject a bad value.
+ * Required spec 013 keys are never filled.
+ */
+export function withDefaults(values: unknown): unknown {
+  if (!isRecord(values) || !isRecord(values.colors)) return values;
+  return {
+    ...values,
+    colors: {
+      ...values.colors,
+      light: fillMissing(values.colors.light, DEFAULT_THEME.colors.light),
+      dark: fillMissing(values.colors.dark, DEFAULT_THEME.colors.dark),
+    },
+  };
+}
+
+function fillMissing(palette: unknown, defaults: ThemeColors): unknown {
+  if (!isRecord(palette)) return palette;
+  const next: Record<string, unknown> = { ...palette };
+  for (const key of EXTRA_COLOR_KEYS) {
+    if (!Object.hasOwn(palette, key)) next[key] = defaults[key];
+  }
+  return next;
 }
 
 /** Field errors for a theme document. An empty list means the values are safe to store. */
@@ -347,7 +391,8 @@ export async function parseThemeWrite(
   } else {
     errors.push(...unknownKeys(input, ['values', 'logo', 'favicon'], ''));
   }
-  const valueErrors = validateTheme(input.values);
+  const merged = withDefaults(input.values);
+  const valueErrors = validateTheme(merged);
   errors.push(...valueErrors);
   const assets: Partial<Record<AssetKind, ParsedAsset | null | undefined>> = {};
   for (const kind of ASSET_KINDS) {
@@ -365,11 +410,11 @@ export async function parseThemeWrite(
     errors.push(...parsed.errors);
     if (parsed.asset) assets[kind] = parsed.asset;
   }
-  if (errors.length || !isRecord(input.values)) return { errors };
+  if (errors.length || !isRecord(merged)) return { errors };
   return {
     errors: [],
     theme: {
-      values: themeFromValid(input.values),
+      values: themeFromValid(merged),
       logo: assets.logo,
       favicon: assets.favicon,
     },

@@ -1755,6 +1755,11 @@ export interface paths {
          * The live theme's tokens as CSS variables (no custom CSS)
          * @description Generated from the stored values, never from free text: `:root` light tokens, dark tokens
          *     under `prefers-color-scheme` / `[data-theme]`, `--radius` and `--portal-font-sans`.
+         *     Since spec 029 the dark block is always emitted under both
+         *     `@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) }` and
+         *     `:root[data-theme=dark]`, whatever `defaultMode` is, so a visitor who picks System default
+         *     follows the OS even when the site mode is light or dark. The code, method, proposal and
+         *     `--hover-shadow` tokens are included.
          *     The `v` query parameter is ignored for content; when it equals the current `etag` the
          *     response is `Cache-Control: public, max-age=31536000, immutable`, otherwise `no-cache`.
          *     Answers `ETag` and honours `If-None-Match` with 304.
@@ -2961,6 +2966,10 @@ export interface components {
         /**
          * @description One mode's palette. Maps to the `packages/ui` tokens of the same name (`--background`,
          *     `--muted-foreground`, …). `card`, `popover`, `secondary` and `ring` are derived from these.
+         *     Spec 029 adds the code, method, proposal and hover-shadow keys (`codeBg` → `--code-bg`,
+         *     `mGetBg` → `--m-get-bg`, `proposalFg` → `--proposal-fg`, `hoverShadow` →
+         *     `--hover-shadow: 0 4px 14px <value>`). They are optional on `PUT /v1/admin/theme` and
+         *     import: a missing one is filled from the shipped default. Every response carries all keys.
          */
         ThemeColors: {
             background: components["schemas"]["ThemeColor"];
@@ -2972,10 +2981,31 @@ export interface components {
             accent: components["schemas"]["ThemeColor"];
             accentForeground: components["schemas"]["ThemeColor"];
             border: components["schemas"]["ThemeColor"];
+            codeBg?: components["schemas"]["ThemeColor"];
+            codeFg?: components["schemas"]["ThemeColor"];
+            codeMuted?: components["schemas"]["ThemeColor"];
+            codeBorder?: components["schemas"]["ThemeColor"];
+            proposal?: components["schemas"]["ThemeColor"];
+            proposalFg?: components["schemas"]["ThemeColor"];
+            mGet?: components["schemas"]["ThemeColor"];
+            mGetBg?: components["schemas"]["ThemeColor"];
+            mPost?: components["schemas"]["ThemeColor"];
+            mPostBg?: components["schemas"]["ThemeColor"];
+            mPatch?: components["schemas"]["ThemeColor"];
+            mPatchBg?: components["schemas"]["ThemeColor"];
+            mDelete?: components["schemas"]["ThemeColor"];
+            mDeleteBg?: components["schemas"]["ThemeColor"];
+            hoverShadow?: components["schemas"]["ThemeShadowColor"];
         };
         /**
+         * @description Eight-digit `#rrggbbaa` colour for `--hover-shadow`; the shadow geometry is fixed
+         *     (`0 4px 14px`). No names or functions, so the value is safe to write into CSS.
+         * @example #0a0a0a0f
+         */
+        ThemeShadowColor: string;
+        /**
          * @description Body font from the offered list. All are open-licensed and self-hosted in the portal image,
-         *     so the portal makes no third-party font request. `system` is the shipped default.
+         *     so the portal makes no third-party font request. `inter` is the shipped default (spec 029).
          * @enum {string}
          */
         ThemeFont: "system" | "inter" | "ibm-plex-sans" | "source-sans-3" | "noto-sans" | "atkinson-hyperlegible";
@@ -2985,10 +3015,12 @@ export interface components {
                 dark: components["schemas"]["ThemeColors"];
             };
             font: components["schemas"]["ThemeFont"];
-            /** @description Corner radius in px (`--radius`) */
+            /** @description Corner radius in px (`--radius`). Shipped default 6. */
             radius: number;
             /**
-             * @description `system` follows the visitor's OS setting; `light` or `dark` forces that mode.
+             * @description Site mode: what a visitor with no `portal-theme` cookie sees. `system` follows the
+             *     visitor's OS setting; `light` or `dark` renders that mode. A visitor's own choice in
+             *     the header Theme menu (cookie `portal-theme`, spec 029, ADR 0022) overrides it.
              * @enum {string}
              */
             defaultMode: "system" | "light" | "dark";

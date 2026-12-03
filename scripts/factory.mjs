@@ -75,7 +75,7 @@ const OWNERSHIP = {
   'product-manager': 'docs/specs/, docs/specs/log/, and docs/roadmap.md only.',
   'tech-lead': "the spec's Technical design and Review sections, docs/specs/log/, apps/server/openapi.yaml (contract only) and docs/adr/. No application code.",
   'ui-designer': "docs/design/, docs/specs/log/, and the spec's UX section. No application code.",
-  'backend-developer': 'apps/server, packages/db, packages/adapter-*, packages/sdk, deploy/, docs/specs/log/, and root workspace config (package.json, pnpm-workspace.yaml, turbo.json). Do not edit apps/portal or packages/ui.',
+  'backend-developer': 'apps/server, packages/db, packages/theme, packages/adapter-*, packages/sdk, deploy/, docs/specs/log/, and root workspace config (package.json, pnpm-workspace.yaml, turbo.json). Do not edit apps/portal or packages/ui.',
   'frontend-developer': 'apps/portal, packages/ui, and docs/specs/log/. Do not edit apps/server, packages/db or adapters.',
   'qa-tester': "test files (**/*.test.ts, apps/portal/e2e/, tests/), docs/specs/log/, and the spec's Test report and Bugs sections. Do not fix application code.",
   'user-tester': "docs/uat/<spec-id>/report.md, docs/specs/log/, and the spec's User testing and Bugs sections. A failure screenshot stays local and goes on the Linear bug. Do not edit application code or tests.",

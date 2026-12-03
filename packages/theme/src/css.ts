@@ -7,10 +7,18 @@ import {
 } from './types.js';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+const HEX8 = /^#[0-9a-fA-F]{8}$/;
+/** Geometry is fixed. Admins edit only the `#rrggbbaa` colour. */
+const HOVER_SHADOW = '0 4px 14px';
 
 function colorBlock(colors: ThemeColors, indent: string) {
   return COLOR_CSS.map(([key, name]) => {
     const value = colors[key];
+    if (key === 'hoverShadow') {
+      if (!HEX8.test(value))
+        throw new Error(`Theme colour ${key} is not an eight-digit hex value`);
+      return `${indent}${name}: ${HOVER_SHADOW} ${value};`;
+    }
     if (!HEX.test(value))
       throw new Error(`Theme colour ${key} is not a six-digit hex value`);
     return `${indent}${name}: ${value};`;
@@ -19,8 +27,9 @@ function colorBlock(colors: ThemeColors, indent: string) {
 
 /**
  * Tokens only. Custom CSS is served from its own file and is never inlined here.
- * Light tokens go on `:root`. Dark tokens go under `prefers-color-scheme` when
- * `defaultMode` is `system`, and always under `[data-theme=dark]`.
+ * Light tokens go on `:root`. Dark tokens always go under `prefers-color-scheme`
+ * and under `[data-theme=dark]`, whatever `defaultMode` is. The site mode only
+ * decides what a visitor with no `portal-theme` cookie sees.
  */
 export function renderThemeCss(values: ThemeValues) {
   if (!Number.isInteger(values.radius) || values.radius < 0 || values.radius > 24)
@@ -38,7 +47,6 @@ export function renderThemeCss(values: ThemeValues) {
   const forced = [':root[data-theme=dark] {', colorBlock(values.colors.dark, '  '), '}'].join(
     '\n',
   );
-  if (values.defaultMode !== 'system') return `${light}\n${forced}\n`;
   const media = [
     '@media (prefers-color-scheme: dark) {',
     '  :root:not([data-theme=light]) {',
