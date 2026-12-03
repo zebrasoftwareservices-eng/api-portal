@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: designed   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -250,7 +250,23 @@ None.
 - [ ] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
 
 ## UX  _(ui-designer)_
-Summary + link to `docs/design/029-*.md`
+Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme-refresh.md); tokens updated in
+[`docs/design/tokens.md`](../design/tokens.md).
+- **Theme menu:** icon-only ghost button named "Theme" in every header (public, signed in, admin top bar),
+  kept in the bar at 375px; shadcn DropdownMenu radio group: System default ("Follows your device · now
+  Light/Dark"), Light, Dark. Icon shows the choice (monitor/sun/moon); a status region announces "Theme: Dark".
+  The old "Toggle theme" button goes. Hidden without JavaScript; the server-rendered mode still applies.
+- **States:** site default decides the checked item with no cookie; tampered cookie behaves as no cookie;
+  blocked cookies apply to the current page only, with no error.
+- **New look:** component rules for header, buttons (36px), inputs, cards with hover lift (border `--input` +
+  `--hover-shadow`), pill badges, method badges (PUT → patch, HEAD/OPTIONS → get tokens), proposal badge,
+  dark code panels in both modes, tables, sidebar; a dark "no light leftovers" checklist.
+- **Admin → Theme:** Colours card gains h3 groups Base colours, Code panels, HTTP methods (text + fill with a
+  live sample badge), Proposal badge, Hover shadow (colour + Opacity %, stored `#rrggbbaa`); exact labels,
+  hints and messages; preview adds a code panel, method badges, a proposal badge and a hover card;
+  Default mode hint now mentions the visitor Theme menu.
+- **Tokens:** all light/dark values from the prototype with measured contrast (light `--proposal` `#b45309`,
+  5.0:1); new `--portal-text-code` (13px) and `--portal-text-hero` (44px, 32px at 375px).
 
 ## Build notes  _(backend-developer, frontend-developer)_
 
