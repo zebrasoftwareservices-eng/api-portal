@@ -248,7 +248,7 @@ None.
 - [x] [qa] e2e: criteria 5–9 Theme menu keyboard, cookie, JS-disabled markup, first-paint check, OS switch live, site mode Always dark with two browser contexts, tampered cookie.
 - [x] [qa] e2e: criterion 4 save `--m-get` `#0000ff` and see the GET badge colour; export/import round-trip with the new keys.
 - [x] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
-- [ ] [frontend] Fix: API reference ignores the dark palette and the saved method colour
+- [x] [frontend] Fix: API reference ignores the dark palette and the saved method colour
 ## UX  _(ui-designer)_
 Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme-refresh.md); tokens updated in
 [`docs/design/tokens.md`](../design/tokens.md).
@@ -273,6 +273,8 @@ Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme
 **Backend (2026-12-03).** `@portal/theme` ships the spec 029 light and dark palette (`font: inter`, radius 6, light proposal `#b45309`) and the 15 new keys. Save, import and `loadTheme` fill a missing new key from that default and reject a bad present value (`/values/colors/<mode>/<key>`; `hoverShadow` is eight-digit). `GET /v1/theme.css` always emits the OS dark media block and `--hover-shadow: 0 4px 14px <value>`. A pre-029 row keeps its nine colours, font and radius. QA: the theme drift test requires every token to match `DEFAULT_THEME` once `--primary` is `#4f46e5`. `@portal/theme` lint, typecheck and unit tests passed. `@portal/server` lint and typecheck passed. This machine has no container runtime, so the server theme integration tests did not run here.
 
 **Frontend (2026-12-03).** `styles.css` now has the spec 029 light palette and the full dark palette in both the forced-dark block and the OS media query, including code, method, proposal and hover-shadow tokens. The theme equality test passes against that sheet. The header Theme menu writes the allow-listed `portal-theme` cookie, and the root layout renders `data-theme` from that choice plus a fixed head script under 600 bytes. The theme editor groups the 15 new keys (Code, HTTP methods, Proposal, Hover shadow), warns on the new contrast pairs, and fills missing keys on save, import and export. Scalar 0.8.70 exposes no dedicated code-block variable, so the `--scalar-*` mapping is unchanged and portal-owned code panels use `--code-*`. QA: `@portal/ui` and `@portal/portal` lint, typecheck and unit tests passed. No browser or end-to-end run in this pass.
+
+**Frontend (2026-12-05).** Scalar writes `--scalar-button-1: #fff` and `--scalar-color-blue` on `.dark-mode` inside a layer, so those beat an inherited `:root` value. `styles.css` now repeats the mappings unlayered: Test Request follows `--primary`, GET follows `--m-get`, PATCH follows `--m-patch`, and OPTIONS follows `--m-get`. The reference chrome follows the page palette, and `.request-card` follows `--code-*` (Scalar still has no code-block variable). POST stays `--portal-success`, PUT stays `--portal-warning`, and DELETE stays `--destructive`, matching the documented Scalar mapping. QA: re-check criteria 2 and 4 on `/apis/sample`. `@portal/ui` and `@portal/portal` lint, typecheck and unit tests passed. No browser run in this pass.
 
 ## Test report  _(qa-tester)_
 Commit tested: `08fc98d98275987d2d58c051a4e1c21588674f63` · Portal: `http://localhost:3014`

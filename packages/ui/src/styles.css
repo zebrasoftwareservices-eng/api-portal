@@ -83,6 +83,12 @@
   --scalar-color-red: var(--destructive);
   --scalar-color-green: var(--portal-success);
   --scalar-color-orange: var(--portal-warning);
+  --scalar-color-blue: var(--m-get);
+  --scalar-color-yellow: var(--m-patch);
+  --scalar-color-purple: var(--m-get);
+  --scalar-button-1: var(--primary);
+  --scalar-button-1-hover: var(--primary);
+  --scalar-button-1-color: var(--primary-foreground);
   --scalar-radius: var(--radius);
 }
 /* Spec 029 dark defaults. Admin does not load theme.css, so both blocks carry the full palette.
@@ -168,6 +174,42 @@
     --portal-shadow-overlay: 0 10px 30px rgb(0 0 0 / 0.6);
     --portal-overlay: rgb(0 0 0 / 0.7);
   }
+}
+/* Scalar sets these on .light-mode and .dark-mode inside a layer, which replaces an inherited :root value. Repeat them unlayered so the reference follows the portal palette and the saved GET colour. The sample card stays a code surface in both modes. */
+.light-mode,
+.dark-mode {
+  --scalar-color-accent: var(--primary);
+  --scalar-color-green: var(--portal-success);
+  --scalar-color-red: var(--destructive);
+  --scalar-color-orange: var(--portal-warning);
+  --scalar-color-blue: var(--m-get);
+  --scalar-color-yellow: var(--m-patch);
+  --scalar-color-purple: var(--m-get);
+  --scalar-button-1: var(--primary);
+  --scalar-button-1-hover: var(--primary);
+  --scalar-button-1-color: var(--primary-foreground);
+}
+body.light-mode,
+body.dark-mode {
+  --scalar-background-1: var(--background);
+  --scalar-background-2: var(--muted);
+  --scalar-background-3: var(--secondary);
+  --scalar-color-1: var(--foreground);
+  --scalar-color-2: var(--muted-foreground);
+  --scalar-color-3: var(--muted-foreground);
+  --scalar-background-accent: var(--accent);
+  --scalar-border-color: var(--border);
+  --scalar-radius: var(--radius);
+}
+.request-card.dark-mode {
+  --scalar-background-1: var(--code-bg);
+  --scalar-background-2: var(--code-bg);
+  --scalar-background-3: var(--code-border);
+  --scalar-color-1: var(--code-fg);
+  --scalar-color-2: var(--code-muted);
+  --scalar-color-3: var(--code-muted);
+  --scalar-border-color: var(--code-border);
+  --scalar-color-blue: var(--m-get);
 }
 * {
   box-sizing: border-box;
