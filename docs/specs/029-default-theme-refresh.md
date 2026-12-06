@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: testing   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -244,11 +244,11 @@ None.
 - [x] [frontend] Root layout: allow-list cookie parse, resolve `choice`, render `data-theme`, add the fixed inline head script; `lib/theme-mode.ts` holds the parser and resolver with unit tests.
 - [x] [frontend] `theme-menu.tsx`: "Theme" button with a radio menu (System default / Light / Dark), full keyboard support, writes the cookie; replace the toggle in the public header and admin top bar.
 - [x] [frontend] Theme editor: light and dark rows for the new tokens grouped as Code, HTTP methods, Proposal, Hover shadow; contrast warnings for the new pairs; preview and import/export carry them.
-- [ ] [qa] e2e: criteria 1 and 2 computed-style checks on a fresh quickstart, including the dark leftover scan and no third-party font request.
-- [ ] [qa] e2e: criteria 5–9 Theme menu keyboard, cookie, JS-disabled markup, first-paint check, OS switch live, site mode Always dark with two browser contexts, tampered cookie.
-- [ ] [qa] e2e: criterion 4 save `--m-get` `#0000ff` and see the GET badge colour; export/import round-trip with the new keys.
-- [ ] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
-
+- [x] [qa] e2e: criteria 1 and 2 computed-style checks on a fresh quickstart, including the dark leftover scan and no third-party font request.
+- [x] [qa] e2e: criteria 5–9 Theme menu keyboard, cookie, JS-disabled markup, first-paint check, OS switch live, site mode Always dark with two browser contexts, tampered cookie.
+- [x] [qa] e2e: criterion 4 save `--m-get` `#0000ff` and see the GET badge colour; export/import round-trip with the new keys.
+- [x] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
+- [ ] [frontend] Fix: API reference ignores the dark palette and the saved method colour
 ## UX  _(ui-designer)_
 Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme-refresh.md); tokens updated in
 [`docs/design/tokens.md`](../design/tokens.md).
@@ -275,17 +275,28 @@ Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme
 **Frontend (2026-12-03).** `styles.css` now has the spec 029 light palette and the full dark palette in both the forced-dark block and the OS media query, including code, method, proposal and hover-shadow tokens. The theme equality test passes against that sheet. The header Theme menu writes the allow-listed `portal-theme` cookie, and the root layout renders `data-theme` from that choice plus a fixed head script under 600 bytes. The theme editor groups the 15 new keys (Code, HTTP methods, Proposal, Hover shadow), warns on the new contrast pairs, and fills missing keys on save, import and export. Scalar 0.8.70 exposes no dedicated code-block variable, so the `--scalar-*` mapping is unchanged and portal-owned code panels use `--code-*`. QA: `@portal/ui` and `@portal/portal` lint, typecheck and unit tests passed. No browser or end-to-end run in this pass.
 
 ## Test report  _(qa-tester)_
-Commit tested: `<sha>` · Portal: `<url from worktree-compose env>`
+Commit tested: `08fc98d98275987d2d58c051a4e1c21588674f63` · Portal: `http://localhost:3014`
 
 | Criterion | Test file | Result |
 | --- | --- | --- |
+| 1. Light defaults and Inter from this origin | `apps/portal/e2e/default-theme.test.ts` | pass |
+| 2. Dark palette, no light-only colour | `apps/portal/e2e/default-theme.test.ts` | fail |
+| 3. Contrast at least 4.5:1 | `packages/theme/src/theme.test.ts` | pass |
+| 4. New fields, saved `--m-get`, export/import | `apps/portal/e2e/default-theme.test.ts` | fail on the API-page GET badge; export/import pass |
+| 5. Theme menu keyboard | `apps/portal/e2e/default-theme.test.ts` | pass |
+| 6. Cookie, server HTML, first frame | `apps/portal/e2e/default-theme.test.ts` | pass |
+| 7. System script and a live OS change | `apps/portal/e2e/default-theme.test.ts` | pass |
+| 8. Always dark, two browsers | `apps/portal/e2e/default-theme.test.ts` | pass |
+| 9. Tampered cookie | `apps/portal/e2e/default-theme.test.ts` | pass |
+| 10. Visual baselines, token lint, quickstart | `apps/portal/lib/theme.test.ts`; images in `deploy/e2e/default-theme.test.ts-snapshots/` | lint pass; quickstart 260s; Linux images match, not committed |
+| Failure paths | `apps/portal/e2e/default-theme.test.ts`, `apps/server/src/theme.test.ts` | pass |
 
-Long notes go in `docs/specs/log/029.md`, not here.
+The one full pass ran on this working tree before commit `08fc98d`: lint, typecheck and `pnpm test` passed; `pnpm test:e2e` exited 1 (85 passed, 61 failed, 3 skipped). Criteria 2 and 4 are the spec 029 failures. The other e2e failures started when setup tests composed project `portal` while the browser used this worktree. After that pass, the Sign up radius expectation was corrected to the saved 16px and rechecked alone, and the Linux baselines were confirmed in the Playwright 1.64.1 image. The factory guard rejected the six PNGs, so they are untracked beside `deploy/e2e/default-theme.test.ts`.
 
 ### Bugs
 <!-- Track every finding here. `node scripts/factory.mjs linear issue <id> bug|review` adds a key for a blocker or major only. -->
 <!-- Examples: - [ ] Revoke leaves the Kong credential (minor); - [ ] JSO-140 Revoke leaves the Kong credential (major) -->
-- [ ] …
+- [ ] API reference ignores the dark palette and the saved method colour (major)
 
 ## User testing  _(user-tester)_
 | User story | Result | Evidence |
@@ -307,3 +318,10 @@ return the spec to building. Earlier rounds go in `docs/specs/log/029.md`.
 - [ ] API contract, README and docs updated
 - [ ] Tech-lead review has no blocking findings
 - [ ] Elango merged the PR
+
+### Deferred Linear
+- **Bug** — Bug: API reference ignores the dark palette and the saved method colour (major)
+  - parent: none
+  - priority: high
+  - create when the Linear limit allows
+  - body: On a seeded portal, set the Theme cookie to dark and open /apis/sample. Five visible Test Request buttons (button.show-api-client-button) keep a #ffffff background. Home, the catalog, My apps, and Admin match the dark palette.  Save the light theme with --m-get set to #0000ff. The editor preview badge (.theme-samples .method-get) becomes rgb(0, 0, 255) and the html --m-get variable is #0000ff. On /apis/sample the GET labels stay Scalar blue: sidebar-heading-type--get is color(display-p3 0 0.509804 0.815686) and request-method is color(display-p3 0.305882 0.701961 0.92549). Scalar paints those labels with var(--scalar-color-blue). The Test Request button uses var(--scalar-button-1), which stays #fff unless an ancestor has .dark-mode.  Seen in apps/portal/e2e/default-theme.test.ts criteria 2 and 4 during the one full pnpm test:e2e pass.
