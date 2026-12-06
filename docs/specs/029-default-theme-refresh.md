@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: building   # draft → ready → designed → building → testing → uat → review → approved → done
+status: testing   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -249,7 +249,7 @@ None.
 - [x] [qa] e2e: criterion 4 save `--m-get` `#0000ff` and see the GET badge colour; export/import round-trip with the new keys.
 - [x] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
 - [x] [frontend] Fix: API reference ignores the dark palette and the saved method colour
-- [ ] [qa] Fix: commit the six Linux visual baselines in `deploy/e2e/default-theme.test.ts-snapshots/` so CI's `pnpm test:e2e` has them (the qa guard must allow `*-snapshots/*.png` beside e2e tests, or Elango commits them)
+- [x] [qa] Fix: commit the six Linux visual baselines in `deploy/e2e/default-theme.test.ts-snapshots/` so CI's `pnpm test:e2e` has them (the qa guard must allow `*-snapshots/*.png` beside e2e tests, or Elango commits them)
 ## UX  _(ui-designer)_
 Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme-refresh.md); tokens updated in
 [`docs/design/tokens.md`](../design/tokens.md).
@@ -342,3 +342,7 @@ Contract, data model (merge-under-defaults, no migration), cookie allow-list, fi
 
 ### Deferred Linear
 None. The API reference colour bug was retested on this commit and closed, so the deferred issue should not be created.
+
+### Follow-ups
+- Let the qa guard commit Playwright snapshot PNGs beside e2e tests
+  QA's commit guard rejects Playwright baseline PNGs under deploy/e2e/*-snapshots/, so the coordinator had to commit spec 029's baselines. Allow qa-tester to commit *-snapshots/*.png beside e2e tests in scripts/factory-guard.mjs.
