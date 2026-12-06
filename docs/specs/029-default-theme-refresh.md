@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: uat   # draft → ready → designed → building → testing → uat → review → approved → done
+status: review   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -304,6 +304,16 @@ The one full pass on this commit: `pnpm lint`, `pnpm typecheck` and `pnpm test` 
 ## User testing  _(user-tester)_
 | User story | Result | Evidence |
 | --- | --- | --- |
+| 1. Light defaults and Inter from this origin | pass | Heading "APIs". `--primary #4f46e5`, `--background #ffffff`, Inter from this origin. |
+| 2. Dark palette on catalog, API, My apps, admin | pass | Heading "My apps". Dark `--primary #818cf8`, `--background #0a0a0a`, GET `#6ee7b7`. |
+| 3. Contrast at least 4.5:1 | pass | "Needs 4.5:1 on Code background." Warning cleared after Reset. |
+| 4. Theme editor fields and saved GET colour | pass | Heading "Theme". Saved `#0000ff` rendered on the GET badge, then Reset. |
+| 5. Theme menu on every header, keyboard | pass | "Follows your device · now Light". Escape returned focus to "Theme". |
+| 6. Cookie and server `data-theme` | pass | `portal-theme=dark` survived reload. HTML had `data-theme="dark"`. |
+| 7. System follows the OS without reload | pass | Status "Theme: System default". OS dark changed the open page with no reload. |
+| 8. Always dark for a visitor with no cookie | pass | Second browser was dark with Dark checked. Restored to "Already the default theme". |
+| 9. Tampered cookie treated as System | pass | `purple` was not in the HTML. System default stayed checked until the next choice. |
+| 10. Restyled pages; visuals, lint, quickstart | pass | Dark catalog at 390×844. Known minor: Linux baselines still untracked. |
 
 One row per user-visible criterion. Evidence is a short quote of what was on the screen.
 Name an image only for an open failure. On a retest, change only the failed rows.
