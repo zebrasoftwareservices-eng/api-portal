@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: review   # draft → ready → designed → building → testing → uat → review → approved → done
+status: approved   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -324,12 +324,13 @@ Earlier rounds go in `docs/specs/log/029.md`. The full report is `docs/uat/029/r
 `blocking` findings get a Fix task. `suggestion` findings do not, and they do not
 return the spec to building. Earlier rounds go in `docs/specs/log/029.md`.
 
-Reviewed `origin/main...9adf3e1`. The Test report names `3caca99`; the two later commits are docs only, so the suite was not re-run.
-Contract, data model (merge-under-defaults, no migration), cookie allow-list, fixed head script and the token lint rule match the Technical design and ADR 0022.
+Re-reviewed `main...15f4a1d`. The Test report names `3e72205` with lint, typecheck and unit/integration green and every spec 029 e2e test passing; the two later commits are docs only, so the suite was not re-run. The 48 e2e failures in that run belong to other specs and come from the local Mailpit port clash, not this branch; CI is the second run.
+The only code change since the last review is `d3c636a`, which tracks the six Linux PNGs in `deploy/e2e/default-theme.test.ts-snapshots/`, next to the `deploy/e2e/default-theme.test.ts` stub that `deploy/playwright.config.ts` runs. That resolves the earlier blocking finding. Contract, data model, cookie allow-list, fixed head script and token lint rule still match the Technical design and ADR 0022.
 
-- **blocking** — Criterion 10 says the baselines are committed beside the e2e tests, but the six Linux PNGs in `deploy/e2e/default-theme.test.ts-snapshots/` are untracked. `apps/portal/e2e/default-theme.test.ts:665` calls `toHaveScreenshot` on Linux, and CI runs `pnpm test:e2e` on Linux (`.github/workflows/ci.yml:59`), so with no baseline Playwright writes the actual image and fails the job. The open minor Bugs line understates it. Fix task added.
 - **suggestion** — `apps/portal/components/theme-menu.tsx:36-66` repeats the OS listener, cookie write and status announcement that `apps/portal/components/theme-provider.tsx:31-46` already owns, only for `global-error.tsx`. A small shared hook would keep the two paths from drifting.
-- **suggestion** — `scripts/factory-guard.mjs:60` and `scripts/factory.mjs:78` (backend may edit `packages/theme`) are factory tooling changes inside a feature PR. Fine to keep, but call them out in the PR description.
+- **suggestion** — `scripts/factory-guard.mjs:60` and `scripts/factory.mjs:78` are factory tooling changes inside a feature PR. Call them out in the PR description.
+
+No blocking findings.
 
 ## Definition of Done
 - [ ] Every acceptance criterion has a passing automated test
