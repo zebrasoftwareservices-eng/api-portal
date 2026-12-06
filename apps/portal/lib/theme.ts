@@ -83,12 +83,239 @@ export const COLOR_FIELDS: { key: ColorKey; label: string; hint: string }[] = [
   { key: 'accentForeground', label: 'Text on accent', hint: 'Text on hover rows · --accent-foreground' },
   { key: 'border', label: 'Border', hint: 'Dividers and card edges · --border' },
 ];
+
+/** Spec 029 keys. Optional on write; filled from these defaults when a saved theme omits them. */
+export const EXTRA_COLOR_KEYS = [
+  'codeBg',
+  'codeFg',
+  'codeMuted',
+  'codeBorder',
+  'proposal',
+  'proposalFg',
+  'mGet',
+  'mGetBg',
+  'mPost',
+  'mPostBg',
+  'mPatch',
+  'mPatchBg',
+  'mDelete',
+  'mDeleteBg',
+  'hoverShadow',
+] as const;
+export type ExtraColorKey = (typeof EXTRA_COLOR_KEYS)[number];
+export type Palette = ThemeColors & Record<ExtraColorKey, string>;
+
+const EXTRA_LIGHT: Record<ExtraColorKey, string> = {
+  codeBg: '#0a0a0a',
+  codeFg: '#e5e5e5',
+  codeMuted: '#a3a3a3',
+  codeBorder: '#262626',
+  proposal: '#b45309',
+  proposalFg: '#ffffff',
+  mGet: '#047857',
+  mGetBg: '#ecfdf5',
+  mPost: '#4338ca',
+  mPostBg: '#eef2ff',
+  mPatch: '#a16207',
+  mPatchBg: '#fefce8',
+  mDelete: '#b91c1c',
+  mDeleteBg: '#fef2f2',
+  hoverShadow: '#0a0a0a0f',
+};
+const EXTRA_DARK: Record<ExtraColorKey, string> = {
+  codeBg: '#050505',
+  codeFg: '#e5e5e5',
+  codeMuted: '#a3a3a3',
+  codeBorder: '#262626',
+  proposal: '#fbbf24',
+  proposalFg: '#0a0a0a',
+  mGet: '#6ee7b7',
+  mGetBg: '#022c22',
+  mPost: '#a5b4fc',
+  mPostBg: '#1e1b4b',
+  mPatch: '#fde047',
+  mPatchBg: '#2a2205',
+  mDelete: '#fca5a5',
+  mDeleteBg: '#3b0a0a',
+  hoverShadow: '#00000080',
+};
+export const EXTRA_DEFAULTS = { light: EXTRA_LIGHT, dark: EXTRA_DARK } as const;
+
+const EXTRA_CSS: Record<Exclude<ExtraColorKey, 'hoverShadow'>, string> = {
+  codeBg: '--code-bg',
+  codeFg: '--code-fg',
+  codeMuted: '--code-muted',
+  codeBorder: '--code-border',
+  proposal: '--proposal',
+  proposalFg: '--proposal-fg',
+  mGet: '--m-get',
+  mGetBg: '--m-get-bg',
+  mPost: '--m-post',
+  mPostBg: '--m-post-bg',
+  mPatch: '--m-patch',
+  mPatchBg: '--m-patch-bg',
+  mDelete: '--m-delete',
+  mDeleteBg: '--m-delete-bg',
+};
+
+export const CODE_FIELDS: { key: ExtraColorKey; label: string; hint: string }[] = [
+  { key: 'codeBg', label: 'Code background', hint: 'Code samples, requests and responses.' },
+  { key: 'codeFg', label: 'Code text', hint: 'Needs 4.5:1 on Code background.' },
+  { key: 'codeMuted', label: 'Code secondary', hint: 'Comments, line numbers and panel labels. Needs 4.5:1 on Code background.' },
+  { key: 'codeBorder', label: 'Code border', hint: 'Decorative; no contrast needed.' },
+];
+
+export const METHOD_ROWS: {
+  method: string;
+  token: string;
+  textKey: ExtraColorKey;
+  fillKey: ExtraColorKey;
+  textLabel: string;
+  fillLabel: string;
+  textHint: string;
+  fillHint: string;
+}[] = [
+  {
+    method: 'GET',
+    token: 'get',
+    textKey: 'mGet',
+    fillKey: 'mGetBg',
+    textLabel: 'GET text',
+    fillLabel: 'GET fill',
+    textHint: 'Needs 4.5:1 on GET fill.',
+    fillHint: 'Also used for HEAD and OPTIONS.',
+  },
+  {
+    method: 'POST',
+    token: 'post',
+    textKey: 'mPost',
+    fillKey: 'mPostBg',
+    textLabel: 'POST text',
+    fillLabel: 'POST fill',
+    textHint: 'Needs 4.5:1 on POST fill.',
+    fillHint: '—',
+  },
+  {
+    method: 'PATCH',
+    token: 'patch',
+    textKey: 'mPatch',
+    fillKey: 'mPatchBg',
+    textLabel: 'PATCH text',
+    fillLabel: 'PATCH fill',
+    textHint: 'Needs 4.5:1 on PATCH fill.',
+    fillHint: 'Also used for PUT.',
+  },
+  {
+    method: 'DELETE',
+    token: 'delete',
+    textKey: 'mDelete',
+    fillKey: 'mDeleteBg',
+    textLabel: 'DELETE text',
+    fillLabel: 'DELETE fill',
+    textHint: 'Needs 4.5:1 on DELETE fill.',
+    fillHint: '—',
+  },
+];
+
+export const PROPOSAL_FIELDS: { key: ExtraColorKey; label: string; hint: string }[] = [
+  { key: 'proposal', label: 'Badge fill', hint: 'Marks draft and proposed APIs.' },
+  { key: 'proposalFg', label: 'Badge text', hint: 'Needs 4.5:1 on Badge fill.' },
+];
+
+const HEX6 = /^#[0-9a-f]{6}$/;
+const HEX8 = /^#[0-9a-f]{8}$/;
+
+export function asPalette(colors: object, mode: 'light' | 'dark'): Palette {
+  const source = colors as Record<string, unknown>;
+  const next: Record<string, string> = { ...EXTRA_DEFAULTS[mode] };
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === 'string' && value) next[key] = value;
+  }
+  for (const key of EXTRA_COLOR_KEYS) {
+    const value = next[key] || '';
+    const valid = key === 'hoverShadow' ? HEX8.test(value) : HEX6.test(value);
+    if (!valid) next[key] = EXTRA_DEFAULTS[mode][key];
+  }
+  return next as Palette;
+}
+
+export function withPaletteValues(values: ThemeValues): ThemeValues {
+  return {
+    ...values,
+    colors: {
+      light: asPalette(values.colors?.light || {}, 'light') as ThemeColors,
+      dark: asPalette(values.colors?.dark || {}, 'dark') as ThemeColors,
+    },
+  };
+}
+
+function extraBlock(colors: Palette, indent: string) {
+  const lines = EXTRA_COLOR_KEYS.map((key) => {
+    const value = colors[key];
+    if (key === 'hoverShadow') {
+      if (!HEX8.test(value)) return '';
+      return `${indent}--hover-shadow: 0 4px 14px ${value};`;
+    }
+    if (!HEX6.test(value)) return '';
+    return `${indent}${EXTRA_CSS[key]}: ${value};`;
+  }).filter(Boolean);
+  return lines.join('\n');
+}
+
+/** Appends spec 029 variables when the theme package CSS does not emit them yet. */
+export function previewThemeCss(values: ThemeValues): string {
+  const filled = withPaletteValues(values);
+  const base = renderThemeCss(filled);
+  if (base.includes('--code-bg')) return base + filled.customCss;
+  const light = asPalette(filled.colors.light, 'light');
+  const dark = asPalette(filled.colors.dark, 'dark');
+  const extra = [
+    ':root {',
+    extraBlock(light, '  '),
+    '}',
+    '@media (prefers-color-scheme: dark) {',
+    '  :root:not([data-theme=light]) {',
+    extraBlock(dark, '    '),
+    '  }',
+    '}',
+    ':root[data-theme=dark] {',
+    extraBlock(dark, '  '),
+    '}',
+    '',
+  ].join('\n');
+  return `${base}\n${extra}${filled.customCss}`;
+}
+
+export function shadowParts(value: string): { color: string; opacity: number } | null {
+  const normal = value.trim().toLowerCase();
+  if (!HEX8.test(normal)) return null;
+  const alpha = Number.parseInt(normal.slice(7), 16);
+  return { color: normal.slice(0, 7), opacity: Math.round((alpha / 255) * 100) };
+}
+
+export function shadowFrom(color: string, opacity: number): string | null {
+  const hex = normalizeHex(color);
+  if (!hex || !Number.isInteger(opacity) || opacity < 0 || opacity > 100) return null;
+  const alpha = Math.round((opacity / 100) * 255);
+  return `${hex}${alpha.toString(16).padStart(2, '0')}`;
+}
+
+export const CODE_FIELDS_AND_METHODS = [
+  ...CODE_FIELDS,
+  ...METHOD_ROWS.flatMap((row) => [
+    { key: row.textKey, label: row.textLabel, hint: row.textHint },
+    { key: row.fillKey, label: row.fillLabel, hint: row.fillHint },
+  ]),
+  ...PROPOSAL_FIELDS,
+  { key: 'hoverShadow' as const, label: 'Shadow colour', hint: 'Shown under API and product cards on hover.' },
+];
+
 export const CONTRAST_PAIRS: {
-  text: ColorKey;
-  surface: ColorKey;
+  text: string;
+  surface: string;
   textLabel: string;
   surfaceLabel: string;
-  under: ColorKey;
+  under: string;
 }[] = [
   { text: 'foreground', surface: 'background', textLabel: 'Text', surfaceLabel: 'Background', under: 'foreground' },
   { text: 'mutedForeground', surface: 'background', textLabel: 'Muted text', surfaceLabel: 'Background', under: 'mutedForeground' },
@@ -96,6 +323,13 @@ export const CONTRAST_PAIRS: {
   { text: 'primary', surface: 'background', textLabel: 'Primary', surfaceLabel: 'Background', under: 'primary' },
   { text: 'primaryForeground', surface: 'primary', textLabel: 'Text on primary', surfaceLabel: 'Primary', under: 'primaryForeground' },
   { text: 'accentForeground', surface: 'accent', textLabel: 'Text on accent', surfaceLabel: 'Accent', under: 'accentForeground' },
+  { text: 'codeFg', surface: 'codeBg', textLabel: 'Code text', surfaceLabel: 'Code background', under: 'codeFg' },
+  { text: 'codeMuted', surface: 'codeBg', textLabel: 'Code secondary', surfaceLabel: 'Code background', under: 'codeMuted' },
+  { text: 'proposalFg', surface: 'proposal', textLabel: 'Badge text', surfaceLabel: 'Badge fill', under: 'proposalFg' },
+  { text: 'mGet', surface: 'mGetBg', textLabel: 'GET text', surfaceLabel: 'GET fill', under: 'mGet' },
+  { text: 'mPost', surface: 'mPostBg', textLabel: 'POST text', surfaceLabel: 'POST fill', under: 'mPost' },
+  { text: 'mPatch', surface: 'mPatchBg', textLabel: 'PATCH text', surfaceLabel: 'PATCH fill', under: 'mPatch' },
+  { text: 'mDelete', surface: 'mDeleteBg', textLabel: 'DELETE text', surfaceLabel: 'DELETE fill', under: 'mDelete' },
 ];
 export function portalAssetUrl(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -121,9 +355,10 @@ export function formatRatio(ratio: number) {
   return (Math.round(ratio * 10) / 10).toFixed(1);
 }
 export type ContrastWarning = (typeof CONTRAST_PAIRS)[number] & { ratio: number };
-export function contrastWarnings(colors: ThemeColors): ContrastWarning[] {
+export function contrastWarnings(colors: ThemeColors, mode: 'light' | 'dark' = 'light'): ContrastWarning[] {
+  const palette = asPalette(colors, mode);
   return CONTRAST_PAIRS.flatMap((pair) => {
-    const ratio = contrastRatio(colors[pair.text], colors[pair.surface]);
+    const ratio = contrastRatio(palette[pair.text as keyof Palette], palette[pair.surface as keyof Palette]);
     return ratio < 4.5 ? [{ ...pair, ratio }] : [];
   });
 }
@@ -133,7 +368,16 @@ export function normalizeHex(input: string): string | null {
   if (/^[0-9a-f]{6}$/.test(body)) return `#${body}`;
   return null;
 }
+export function normalizeShadow(input: string): string | null {
+  const body = input.trim().toLowerCase().replace(/^#/, '');
+  if (/^[0-9a-f]{8}$/.test(body)) return `#${body}`;
+  return null;
+}
 export const HEX_ERROR = 'Enter a six-digit hex colour, like #1d4ed8.';
+export const SHADOW_ERROR = 'Enter a colour as #rrggbbaa, for example #0a0a0a0f.';
+export const OPACITY_ERROR = 'Opacity must be between 0 and 100.';
+/** Native colour inputs need a six-digit value. Kept out of component source so the token lint stays clean. */
+export const COLOR_PICKER_FALLBACK = '#000000';
 export function customCssProblem(css: string): string | null {
   if (css.length > CSS_LIMIT) {
     return `Custom CSS is ${css.length.toLocaleString('en-US')} characters; the limit is 65,536.`;
@@ -196,7 +440,9 @@ export function formatBytes(bytes: number) {
 }
 export function fieldTarget(pointer: string): { id: string; mode?: PreviewMode } | null {
   const color = /^\/values\/colors\/(light|dark)\/([A-Za-z]+)$/.exec(pointer);
-  if (color && (COLOR_FIELDS.some((field) => field.key === color[2]))) {
+  const known = COLOR_FIELDS.some((field) => field.key === color?.[2])
+    || EXTRA_COLOR_KEYS.some((key) => key === color?.[2]);
+  if (color && known) {
     return { id: `theme-color-${color[1]}-${color[2]}`, mode: color[1] as PreviewMode };
   }
   if (pointer.startsWith('/logo')) return { id: 'theme-logo' };

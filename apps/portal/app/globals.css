@@ -891,8 +891,8 @@
 .markdown-body a { color: var(--primary); text-decoration: underline; }
 .markdown-body a:hover { text-decoration: none; }
 .markdown-body code { padding: .125rem .25rem; border-radius: calc(var(--radius) / 2); background: var(--muted); font-family: var(--portal-font-mono); }
-.markdown-body pre { overflow-x: auto; padding: 1rem; border-radius: var(--radius); background: var(--muted); font-family: var(--portal-font-mono); font-size: var(--portal-text-sm); }
-.markdown-body pre code { padding: 0; }
+.markdown-body pre { overflow-x: auto; padding: 1rem; border: 1px solid var(--code-border); border-radius: var(--radius); background: var(--code-bg); color: var(--code-fg); font-family: var(--portal-font-mono); font-size: var(--portal-text-code); line-height: 20px; }
+.markdown-body pre code { padding: 0; background: transparent; color: inherit; }
 .markdown-table { overflow-x: auto; }
 .markdown-body table { width: 100%; border-collapse: collapse; font-size: var(--portal-text-sm); }
 .markdown-body th, .markdown-body td { padding: .5rem; border: 1px solid var(--border); text-align: left; }

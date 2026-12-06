@@ -42,6 +42,22 @@ test('a feature branch yields the spec id, not the Linear number', () => {
   assert.equal(specIdFromBranch('main'), null);
 });
 
+test('backend may edit the theme package and the server, not the portal', () => {
+  const bad = outsideOwnership(
+    'backend-developer',
+    [
+      'packages/theme/src/types.ts',
+      'apps/server/src/theme.ts',
+      'packages/sdk/src/schema.d.ts',
+      'docs/specs/log/029.md',
+      'apps/portal/app/layout.tsx',
+      'packages/ui/src/styles.css',
+    ],
+    '029',
+  );
+  assert.deepEqual(bad, ['apps/portal/app/layout.tsx', 'packages/ui/src/styles.css']);
+});
+
 test('frontend may edit its spec and the portal, not another spec or AGENTS.md', () => {
   const bad = outsideOwnership(
     'frontend-developer',

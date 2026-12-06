@@ -13,16 +13,16 @@
       "agent": "claude"
     },
     "backend-developer": {
-      "agent": "codex"
+      "agent": "grok"
     },
     "frontend-developer": {
-      "agent": "codex"
+      "agent": "grok"
     },
     "qa-tester": {
-      "agent": "codex"
+      "agent": "grok"
     },
     "user-tester": {
-      "agent": "codex"
+      "agent": "grok"
     },
     "researcher": {
       "agent": "grok",

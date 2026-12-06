@@ -14,7 +14,7 @@ import {
   themeSettings,
   user,
 } from '@portal/db';
-import { DEFAULT_THEME } from '@portal/theme';
+import { DEFAULT_THEME, EXTRA_COLOR_KEYS, type ThemeValues } from '@portal/theme';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 
@@ -118,7 +118,7 @@ it('serves the default theme publicly when nothing is saved', async () => {
   expect(theme.json()).toMatchObject({
     isDefault: true,
     defaultMode: 'system',
-    font: 'system',
+    font: 'inter',
     customCssUrl: null,
     logoUrl: null,
     faviconUrl: null,
@@ -129,7 +129,10 @@ it('serves the default theme publicly when nothing is saved', async () => {
   expect(css.headers['content-type']).toContain('text/css');
   expect(css.headers['cache-control']).toBe('public, max-age=31536000, immutable');
   expect(css.headers.etag).toBe(`"${theme.json().etag}"`);
-  expect(css.body).toContain('--primary: #1d4ed8;');
+  expect(css.body).toContain('--primary: #4f46e5;');
+  expect(css.body).toContain('--radius: 6px;');
+  expect(css.body).toContain('--hover-shadow: 0 4px 14px #0a0a0a0f;');
+  expect(css.body).toContain("'Inter Variable'");
   expect(css.body).toContain('@media (prefers-color-scheme: dark)');
   const stale = await call('GET', '/api/v1/theme.css?v=not-the-etag');
   expect(stale.headers['cache-control']).toBe('no-cache');
@@ -380,9 +383,115 @@ it('serves an uploaded SVG with the sandbox policy and falls back when the store
   await connection.db.update(themeSettings).set({ values: { font: 'nope' } });
   const fallback = await call('GET', '/api/v1/theme');
   expect(fallback.json().isDefault).toBe(true);
-  expect(fallback.json().font).toBe('system');
+  expect(fallback.json().font).toBe('inter');
   expect(fallback.json().logoUrl).toBeNull();
   expect((await call('GET', '/api/v1/theme/assets/logo')).statusCode).toBe(404);
+});
+
+const LEGACY_LIGHT = {
+  background: '#ffffff',
+  foreground: '#0f172a',
+  muted: '#f1f5f9',
+  mutedForeground: '#475569',
+  primary: '#112233',
+  primaryForeground: '#ffffff',
+  accent: '#eff6ff',
+  accentForeground: '#1e3a8a',
+  border: '#e2e8f0',
+};
+
+const LEGACY_DARK = {
+  background: '#0f172a',
+  foreground: '#f1f5f9',
+  muted: '#1e293b',
+  mutedForeground: '#94a3b8',
+  primary: '#60a5fa',
+  primaryForeground: '#0f172a',
+  accent: '#172554',
+  accentForeground: '#bfdbfe',
+  border: '#334155',
+};
+
+function withoutNewKeys(values: ThemeValues = structuredClone(DEFAULT_THEME)) {
+  for (const mode of ['light', 'dark'] as const)
+    for (const key of EXTRA_COLOR_KEYS) delete values.colors[mode][key];
+  return values;
+}
+
+it('serves a pre-029 row with its primary and the new default keys', async () => {
+  await connection.db.insert(themeSettings).values({
+    id: 1,
+    values: {
+      colors: { light: LEGACY_LIGHT, dark: LEGACY_DARK },
+      font: 'system',
+      radius: 8,
+      defaultMode: 'light',
+    },
+    customCss: '',
+  });
+  const admin = await call('GET', '/api/v1/admin/theme', { cookie: adminCookie });
+  expect(admin.statusCode, admin.body).toBe(200);
+  const values = admin.json().values;
+  expect(values.colors.light.primary).toBe('#112233');
+  expect(values.colors.light.proposal).toBe(DEFAULT_THEME.colors.light.proposal);
+  expect(values.colors.light.hoverShadow).toBe('#0a0a0a0f');
+  expect(values.colors.dark.mGet).toBe(DEFAULT_THEME.colors.dark.mGet);
+  expect(values.colors.dark.codeBg).toBe('#050505');
+  expect(values.font).toBe('system');
+  expect(values.radius).toBe(8);
+  expect(values.defaultMode).toBe('light');
+  expect(Object.keys(values.colors.light)).toHaveLength(24);
+  const css = await call('GET', '/api/v1/theme.css');
+  expect(css.body).toContain('--primary: #112233;');
+  expect(css.body).toContain('--primary: #60a5fa;');
+  expect(css.body).toContain('@media (prefers-color-scheme: dark)');
+  expect(css.body).toContain(':root:not([data-theme=light])');
+  expect(css.body).toContain('--hover-shadow: 0 4px 14px #0a0a0a0f;');
+  expect(css.body).toContain('--radius: 8px;');
+});
+
+it('fills new keys on save and import, and rejects a bad mGet with a problem pointer', async () => {
+  const partial = withoutNewKeys();
+  partial.colors.light.primary = '#abcdef';
+  const saved = await call('PUT', '/api/v1/admin/theme', {
+    cookie: adminCookie,
+    payload: { values: partial },
+  });
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect(saved.json().values.colors.light.primary).toBe('#abcdef');
+  expect(saved.json().values.colors.light.mGet).toBe(DEFAULT_THEME.colors.light.mGet);
+  expect(saved.json().values.colors.dark.hoverShadow).toBe(DEFAULT_THEME.colors.dark.hoverShadow);
+  expect(saved.json().values.colors.light.proposal).toBe('#b45309');
+  await call('DELETE', '/api/v1/admin/theme', { cookie: adminCookie });
+  const imported = await call('POST', '/api/v1/admin/theme/import', {
+    cookie: adminCookie,
+    payload: {
+      format: 'portal-theme',
+      version: 1,
+      values: partial,
+      logo: null,
+      favicon: null,
+    },
+  });
+  expect(imported.statusCode, imported.body).toBe(200);
+  expect(imported.json().values.colors.light.primary).toBe('#abcdef');
+  expect(imported.json().values.colors.dark.codeFg).toBe(DEFAULT_THEME.colors.dark.codeFg);
+  expect(imported.json().values.colors.light.mPostBg).toBe('#eef2ff');
+  const bad = structuredClone(DEFAULT_THEME);
+  bad.colors.light.mGet = 'blue';
+  const rejected = await call('PUT', '/api/v1/admin/theme', {
+    cookie: adminCookie,
+    payload: { values: bad },
+  });
+  expect(rejected.statusCode).toBe(400);
+  expect(rejected.headers['content-type']).toContain('application/problem+json');
+  expect(rejected.json().type).toBe('/problems/validation');
+  expect(rejected.json().errors).toContainEqual(
+    expect.objectContaining({ pointer: '/values/colors/light/mGet' }),
+  );
+  const still = await call('GET', '/api/v1/admin/theme', { cookie: adminCookie });
+  expect(still.json().values.colors.light.primary).toBe('#abcdef');
+  expect(still.json().values.colors.light.mGet).toBe(DEFAULT_THEME.colors.light.mGet);
 });
 
 it('saves a low-contrast palette', async () => {

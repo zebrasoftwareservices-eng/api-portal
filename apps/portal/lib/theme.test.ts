@@ -12,7 +12,11 @@ import {
   normalizeHex,
   normalizePublicTheme,
   portalAssetUrl,
+  previewThemeCss,
   renderThemeCss,
+  shadowFrom,
+  shadowParts,
+  withPaletteValues,
 } from './theme';
 
 const CSS_VARS: Record<string, string> = {
@@ -39,11 +43,25 @@ describe('theme helpers', () => {
     const root = css.slice(0, css.indexOf(":root[data-theme='dark']"));
     expect(root).toContain('--card: var(--background)');
     expect(root).toContain('--ring: var(--primary)');
-    for (const section of [":root[data-theme='dark']", ':root:not([data-theme=\'light\'])']) {
+    expect(root).toContain('--primary: #4f46e5');
+    expect(root).toContain('--radius: 6px');
+    expect(root).toContain('--code-bg: #0a0a0a');
+    expect(root).toContain('--hover-shadow: 0 4px 14px #0a0a0a0f');
+    for (const section of [":root[data-theme='dark']", ":root:not([data-theme='light'])"]) {
       const body = block(css, section);
-      expect(body).not.toContain('--card:');
+      expect(body).toContain('--background: #0a0a0a');
+      expect(body).toContain('--foreground: #fafafa');
+      expect(body).toContain('--card: #0f0f0f');
+      expect(body).toContain('--primary: #818cf8');
+      expect(body).toContain('--code-bg: #050505');
+      expect(body).toContain('--code-fg: #e5e5e5');
+      expect(body).toContain('--code-muted: #a3a3a3');
+      expect(body).toContain('--code-border: #262626');
+      expect(body).toContain('--hover-shadow: 0 4px 14px #00000080');
       for (const [key, value] of Object.entries(DEFAULT_THEME.colors.dark)) {
-        expect(body).toContain(`${CSS_VARS[key]}: ${value}`);
+        const token = CSS_VARS[key];
+        if (!token) continue;
+        expect(body).toContain(`${token}: ${value}`);
       }
     }
   });
@@ -51,12 +69,12 @@ describe('theme helpers', () => {
   it('renders light tokens on :root and dark tokens for system and data-theme', () => {
     const system = renderThemeCss(DEFAULT_THEME);
     expect(system).toContain('--background: #ffffff');
-    expect(system).toContain('--background: #0f172a');
+    expect(system).toContain('--background: #0a0a0a');
     expect(system).toContain('@media (prefers-color-scheme: dark)');
     expect(system).toContain(':root[data-theme=dark]');
-    expect(system).toContain('--radius: 8px');
+    expect(system).toContain(`--radius: ${DEFAULT_THEME.radius}px`);
     const light = renderThemeCss({ ...DEFAULT_THEME, defaultMode: 'light' });
-    expect(light).not.toContain('@media');
+    expect(light).toContain('@media (prefers-color-scheme: dark)');
     expect(light).toContain(':root[data-theme=dark]');
   });
 
@@ -81,6 +99,17 @@ describe('theme helpers', () => {
       id: 'theme-color-dark-primary',
       mode: 'dark',
     });
+    expect(fieldTarget('/values/colors/dark/hoverShadow')).toEqual({
+      id: 'theme-color-dark-hoverShadow',
+      mode: 'dark',
+    });
+    expect(shadowParts('#0a0a0a0f')).toEqual({ color: '#0a0a0a', opacity: 6 });
+    expect(shadowParts('#00000080')).toEqual({ color: '#000000', opacity: 50 });
+    expect(shadowFrom('#0a0a0a', 6)).toBe('#0a0a0a0f');
+    const legacy = structuredClone(DEFAULT_THEME);
+    delete (legacy.colors.light as { codeBg?: string }).codeBg;
+    expect(withPaletteValues(legacy).colors.light.codeBg).toBe('#0a0a0a');
+    expect(previewThemeCss({ ...DEFAULT_THEME, customCss: '/* custom-marker */' })).toContain('/* custom-marker */');
     expect(fieldTarget('/logo/data')?.id).toBe('theme-logo');
     expect(fieldTarget('/nope')).toBeNull();
   });
@@ -104,6 +133,21 @@ describe('theme helpers', () => {
     const layout = readFileSync(join(process.cwd(), 'app/layout.tsx'), 'utf8');
     expect(layout).toContain('@fontsource-variable/inter/wght.css');
     expect(layout).toContain('@fontsource/atkinson-hyperlegible/latin-700.css');
-    expect(layout).toContain('data-theme={theme.defaultMode === \'system\' ? undefined : theme.defaultMode}');
+    expect(layout).toContain('THEME_HEAD_SCRIPT');
+    expect(layout).toContain('resolveThemeChoice');
+    expect(layout).toContain('data-theme={dataTheme}');
+  });
+
+  it('points the component lint rule at portal components and package ui', () => {
+    const portal = readFileSync(join(process.cwd(), 'eslint.config.mjs'), 'utf8');
+    const ui = readFileSync(join(process.cwd(), '../../packages/ui/eslint.config.mjs'), 'utf8');
+    const rule = readFileSync(join(process.cwd(), '../../packages/ui/eslint-tokens.mjs'), 'utf8');
+    expect(portal).toContain("files: ['components/**/*.{ts,tsx}']");
+    expect(portal).toContain('tokenLiteralRestrictions');
+    expect(ui).toContain('tokenLiteralRestrictions');
+    expect(ui).toContain("'src/styles.css'");
+    expect(rule).toContain('Use a colour design token instead of a hex colour.');
+    expect(rule).toContain('Use the radius token instead of a px radius.');
+    expect(rule).toContain('Use a font token instead of a font-family literal.');
   });
 });

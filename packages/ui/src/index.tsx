@@ -297,6 +297,22 @@ export function Switch(props: ComponentProps<typeof SwitchPrimitive.Root>) {
 export { VersionSwitcher } from './version-switcher';
 export * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
+const METHOD_TOKEN: Record<string, string> = {
+  GET: 'get',
+  HEAD: 'get',
+  OPTIONS: 'get',
+  POST: 'post',
+  PUT: 'patch',
+  PATCH: 'patch',
+  DELETE: 'delete',
+};
+
 export function MethodBadge({ method }: { method: string }) {
-  return <Badge className="method-badge">{method.toUpperCase()}</Badge>;
+  const name = method.toUpperCase();
+  const token = METHOD_TOKEN[name] ?? 'get';
+  return <Badge className={`method-badge method-${token}`}>{name}</Badge>;
+}
+
+export function ProposalBadge() {
+  return <Badge className="proposal-badge">Proposal</Badge>;
 }

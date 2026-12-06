@@ -63,9 +63,13 @@ node scripts/factory.mjs next
 | 7      | 028  | articles-landing-page                | pending | 014; Elango: create its Linear issue   | Articles, landing page sections and image uploads (Linear issue does not exist yet) |
 | 8      | 017  | aws-api-gateway-adapter              | JSO-245 | 005, 009                               | AWS API Gateway adapter: API keys and usage plans                                |
 | 8      | 018  | oauth-client-credentials             | JSO-246 | 009                                    | OAuth 2.0 client credentials through an external identity provider               |
+| 8      | 029  | default-theme-refresh                | pending | Elango: approve spec, create its Linear issue | Default theme refresh: new token values, dark palette, header Theme menu (spec 1 of 2 of the UI/UX review) |
 
 Specs 020 and 021 were split out of 012 on 2026-11-08. Their Linear feature issues are pending (the Linear workspace
 is at its free issue limit); put the key in the Linear column once each issue exists, and `start` works as usual.
+
+Spec 029 (draft, 2026-12-03) is spec 1 of 2 from the UI/UX review (`docs/design/ui-ux-review-design.md`); the
+developer-journey UX changes follow as spec 2 once 029 is done. Its sprint is provisional until Elango approves it.
 
 Spec 028 was split out of 014 on 2026-11-23 (Elango). Its Linear feature issue does not exist yet: create it and put
 the key in the Linear column before starting it. Merging 014 closes JSO-242; 028 carries the rest of its scope.

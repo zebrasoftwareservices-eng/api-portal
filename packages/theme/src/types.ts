@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-export const COLOR_KEYS = [
+export const BASE_COLOR_KEYS = [
   'background',
   'foreground',
   'muted',
@@ -11,6 +11,31 @@ export const COLOR_KEYS = [
   'accentForeground',
   'border',
 ] as const;
+
+/**
+ * Spec 029 keys. Optional on save and import; a missing one is filled from
+ * `DEFAULT_THEME`. `hoverShadow` is eight-digit `#rrggbbaa`; the rest are
+ * six-digit hex. Required keys stay the nine spec 013 keys.
+ */
+export const EXTRA_COLOR_KEYS = [
+  'codeBg',
+  'codeFg',
+  'codeMuted',
+  'codeBorder',
+  'proposal',
+  'proposalFg',
+  'mGet',
+  'mGetBg',
+  'mPost',
+  'mPostBg',
+  'mPatch',
+  'mPatchBg',
+  'mDelete',
+  'mDeleteBg',
+  'hoverShadow',
+] as const;
+
+export const COLOR_KEYS = [...BASE_COLOR_KEYS, ...EXTRA_COLOR_KEYS] as const;
 
 export type ThemeColorKey = (typeof COLOR_KEYS)[number];
 export type ThemeColors = Record<ThemeColorKey, string>;
@@ -89,7 +114,7 @@ export const FONTS: Record<ThemeFont, string> = {
 
 /**
  * Text on surface, all judged at 4.5:1. Order matches the theme editor.
- * `border` is decorative and is not listed.
+ * `border`, `codeBorder` and `hoverShadow` are decorative and are not listed.
  */
 export const CONTRAST_PAIRS = [
   ['foreground', 'background'],
@@ -98,37 +123,75 @@ export const CONTRAST_PAIRS = [
   ['primary', 'background'],
   ['primaryForeground', 'primary'],
   ['accentForeground', 'accent'],
+  ['codeFg', 'codeBg'],
+  ['codeMuted', 'codeBg'],
+  ['proposalFg', 'proposal'],
+  ['mGet', 'mGetBg'],
+  ['mPost', 'mPostBg'],
+  ['mPatch', 'mPatchBg'],
+  ['mDelete', 'mDeleteBg'],
 ] as const satisfies readonly (readonly [ThemeColorKey, ThemeColorKey])[];
 
+/** Light palette from docs/design/tokens.md. Light proposal is #b45309 so the pair clears 4.5:1. */
 const LIGHT: ThemeColors = {
   background: '#ffffff',
-  foreground: '#0f172a',
-  muted: '#f1f5f9',
-  mutedForeground: '#475569',
-  primary: '#1d4ed8',
+  foreground: '#0a0a0a',
+  muted: '#f5f5f5',
+  mutedForeground: '#525252',
+  primary: '#4f46e5',
   primaryForeground: '#ffffff',
-  accent: '#eff6ff',
-  accentForeground: '#1e3a8a',
-  border: '#e2e8f0',
+  accent: '#eef2ff',
+  accentForeground: '#3730a3',
+  border: '#e5e5e5',
+  codeBg: '#0a0a0a',
+  codeFg: '#e5e5e5',
+  codeMuted: '#a3a3a3',
+  codeBorder: '#262626',
+  proposal: '#b45309',
+  proposalFg: '#ffffff',
+  mGet: '#047857',
+  mGetBg: '#ecfdf5',
+  mPost: '#4338ca',
+  mPostBg: '#eef2ff',
+  mPatch: '#a16207',
+  mPatchBg: '#fefce8',
+  mDelete: '#b91c1c',
+  mDeleteBg: '#fef2f2',
+  hoverShadow: '#0a0a0a0f',
 };
 
 /** Dark palette from docs/design/tokens.md. It meets the contrast pairs at 4.5:1. */
 const DARK: ThemeColors = {
-  background: '#0f172a',
-  foreground: '#f1f5f9',
-  muted: '#1e293b',
-  mutedForeground: '#94a3b8',
-  primary: '#60a5fa',
-  primaryForeground: '#0f172a',
-  accent: '#172554',
-  accentForeground: '#bfdbfe',
-  border: '#334155',
+  background: '#0a0a0a',
+  foreground: '#fafafa',
+  muted: '#171717',
+  mutedForeground: '#a3a3a3',
+  primary: '#818cf8',
+  primaryForeground: '#0a0a0a',
+  accent: '#1e1b4b',
+  accentForeground: '#c7d2fe',
+  border: '#262626',
+  codeBg: '#050505',
+  codeFg: '#e5e5e5',
+  codeMuted: '#a3a3a3',
+  codeBorder: '#262626',
+  proposal: '#fbbf24',
+  proposalFg: '#0a0a0a',
+  mGet: '#6ee7b7',
+  mGetBg: '#022c22',
+  mPost: '#a5b4fc',
+  mPostBg: '#1e1b4b',
+  mPatch: '#fde047',
+  mPatchBg: '#2a2205',
+  mDelete: '#fca5a5',
+  mDeleteBg: '#3b0a0a',
+  hoverShadow: '#00000080',
 };
 
 export const DEFAULT_THEME: ThemeValues = {
   colors: { light: LIGHT, dark: DARK },
-  font: 'system',
-  radius: 8,
+  font: 'inter',
+  radius: 6,
   defaultMode: 'system',
   customCss: '',
 };
@@ -143,4 +206,19 @@ export const COLOR_CSS: readonly (readonly [ThemeColorKey, string])[] = [
   ['accent', '--accent'],
   ['accentForeground', '--accent-foreground'],
   ['border', '--border'],
+  ['codeBg', '--code-bg'],
+  ['codeFg', '--code-fg'],
+  ['codeMuted', '--code-muted'],
+  ['codeBorder', '--code-border'],
+  ['proposal', '--proposal'],
+  ['proposalFg', '--proposal-fg'],
+  ['mGet', '--m-get'],
+  ['mGetBg', '--m-get-bg'],
+  ['mPost', '--m-post'],
+  ['mPostBg', '--m-post-bg'],
+  ['mPatch', '--m-patch'],
+  ['mPatchBg', '--m-patch-bg'],
+  ['mDelete', '--m-delete'],
+  ['mDeleteBg', '--m-delete-bg'],
+  ['hoverShadow', '--hover-shadow'],
 ];

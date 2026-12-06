@@ -2,6 +2,8 @@
 'use client';
 import '@portal/ui/styles.css';
 import { ServerUnavailable } from '../components/server-unavailable';
+import { ThemeMenu } from '../components/theme-menu';
+import { THEME_HEAD_SCRIPT } from '../lib/theme-mode';
 import ErrorPage from './error';
 export default function GlobalError({
   error,
@@ -14,6 +16,10 @@ export default function GlobalError({
     <html lang="en">
       <head>
         <title>Developer Portal</title>
+        <script dangerouslySetInnerHTML={{ __html: THEME_HEAD_SCRIPT }} />
+        <noscript>
+          <style>{'.theme-menu-button{display:none}'}</style>
+        </noscript>
       </head>
       <body>
         <header className="site-header">
@@ -24,6 +30,9 @@ export default function GlobalError({
             <nav aria-label="Main navigation">
               <a href="/">APIs</a>
             </nav>
+            <span className="theme-slot-desktop">
+              <ThemeMenu />
+            </span>
           </div>
         </header>
         <main id="main" className="container">

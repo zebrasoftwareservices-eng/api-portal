@@ -52,6 +52,30 @@
   display: grid;
   gap: 6px;
 }
+.theme-color-grid,
+.theme-color-pair,
+.theme-method-row,
+.theme-shadow,
+.theme-samples,
+.theme-sample-cards {
+  display: grid;
+  gap: 12px;
+}
+.theme-opacity {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.theme-samples {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+}
+.theme-samples .card {
+  padding: 12px;
+}
 .theme-color-controls {
   display: flex;
   gap: 8px;
@@ -247,6 +271,9 @@
   .theme-color .field-error,
   .theme-color .alert {
     grid-column: 2;
+  }
+  .theme-color-pair {
+    grid-template-columns: 1fr 1fr;
   }
   .theme-preview {
     position: sticky;

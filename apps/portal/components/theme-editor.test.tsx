@@ -59,7 +59,7 @@ describe('ThemeEditor', () => {
       'src',
       '/?themePreview=1',
     );
-    await actor.selectOptions(screen.getByLabelText('Font'), 'Inter');
+    await actor.selectOptions(screen.getByLabelText('Font'), 'IBM Plex Sans');
     expect(screen.getByRole('button', { name: 'Save theme' })).toBeEnabled();
     expect(screen.getByText(/Unsaved changes/)).toBeInTheDocument();
   });
@@ -95,7 +95,7 @@ describe('ThemeEditor', () => {
     const actor = userEvent.setup();
     render(<ThemeEditor />);
     await screen.findByText('Default theme');
-    await actor.selectOptions(screen.getByLabelText('Font'), 'Inter');
+    await actor.selectOptions(screen.getByLabelText('Font'), 'IBM Plex Sans');
     await actor.click(screen.getByRole('button', { name: 'Save theme' }));
     expect(await screen.findByRole('heading', { name: "The theme wasn't saved" })).toBeInTheDocument();
     expect(screen.getByLabelText('Primary')).toHaveAttribute('aria-invalid', 'true');
@@ -132,6 +132,78 @@ describe('ThemeEditor', () => {
     await actor.upload(screen.getByLabelText('Logo'), file);
     expect(await screen.findByText(/the limit is 512 KB/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save theme' })).toBeDisabled();
+  });
+
+  it('shows the new colour groups and carries a method colour on save', async () => {
+    const actor = userEvent.setup();
+    render(<ThemeEditor />);
+    await screen.findByText('Default theme');
+    expect(screen.getByRole('heading', { name: 'Code panels' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'HTTP methods' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Proposal badge' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hover shadow' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Code background')).toHaveValue('#0a0a0a');
+    await actor.click(screen.getByRole('tab', { name: 'Dark' }));
+    expect(screen.getByLabelText('Code background')).toHaveValue('#050505');
+    await actor.click(screen.getByRole('tab', { name: 'Light' }));
+    const getText = screen.getByLabelText('GET text');
+    await actor.clear(getText);
+    await actor.type(getText, '#0000ff');
+    await actor.click(screen.getByRole('button', { name: 'Save theme' }));
+    expect(api.saveTheme).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.objectContaining({
+          colors: expect.objectContaining({
+            light: expect.objectContaining({ mGet: '#0000ff', codeBg: '#0a0a0a', hoverShadow: '#0a0a0a0f' }),
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('warns when code text fails contrast and rejects a bad shadow', async () => {
+    const actor = userEvent.setup();
+    render(<ThemeEditor />);
+    await screen.findByText('Default theme');
+    const codeText = screen.getByLabelText('Code text');
+    await actor.clear(codeText);
+    await actor.type(codeText, '#0a0a0a');
+    expect(await screen.findByText(/Code text and Code background/)).toBeInTheDocument();
+    const shadow = screen.getByLabelText('Shadow colour');
+    await actor.clear(shadow);
+    await actor.type(shadow, 'nope');
+    await actor.tab();
+    expect(await screen.findByText(/#rrggbbaa/)).toBeInTheDocument();
+  });
+
+  it('fills missing palette keys on import and shows preview samples', async () => {
+    const actor = userEvent.setup();
+    api.importTheme.mockResolvedValue({ data: settings() });
+    render(<ThemeEditor />);
+    await screen.findByText('Default theme');
+    const values = structuredClone(DEFAULT_THEME);
+    delete (values.colors.light as { codeBg?: string }).codeBg;
+    const file = new File(
+      [JSON.stringify({ format: 'portal-theme', version: 1, values, logo: null, favicon: null })],
+      'theme.json',
+      { type: 'application/json' },
+    );
+    fireEvent.change(screen.getByLabelText('Import'), { target: { files: [file] } });
+    const dialog = await screen.findByRole('alertdialog');
+    await actor.click(within(dialog).getByRole('button', { name: 'Import and apply' }));
+    expect(api.importTheme).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.objectContaining({
+          colors: expect.objectContaining({
+            light: expect.objectContaining({ codeBg: '#0a0a0a' }),
+            dark: expect.objectContaining({ hoverShadow: '#00000080' }),
+          }),
+        }),
+      }),
+    );
+    await actor.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(screen.getByText('Card on hover')).toBeInTheDocument();
+    expect(screen.getByText('# Sample request')).toBeInTheDocument();
   });
 
   it('shows the admin-only message when the server returns 403', async () => {

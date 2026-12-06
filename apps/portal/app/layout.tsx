@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { cookies } from 'next/headers';
 import '@portal/ui/styles.css';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/ibm-plex-sans/wght.css';
@@ -19,6 +20,7 @@ import { ThemeLinks } from '../components/theme-links';
 import { ThemeProvider } from '../components/theme-provider';
 import { isDemo } from '../lib/demo';
 import { loadPublicNavigation } from '../lib/navigation-server';
+import { THEME_HEAD_SCRIPT, dataThemeFor, resolveThemeChoice } from '../lib/theme-mode';
 export async function generateMetadata(): Promise<Metadata> {
   const theme = await loadPublicTheme();
   return {
@@ -34,21 +36,28 @@ export default async function Layout({
 }: {
   children: React.ReactNode;
 }) {
-  const [session, theme, navigation, registration] = await Promise.all([
+  const [session, theme, navigation, registration, jar] = await Promise.all([
     currentUser(),
     loadPublicTheme(),
     loadPublicNavigation(),
     serverClient().then((client) => client.GET('/v1/registration')).then((result) => result.data).catch(() => undefined),
+    cookies(),
   ]);
+  const choice = resolveThemeChoice(jar.get('portal-theme')?.value, theme.defaultMode);
+  const dataTheme = dataThemeFor(choice);
   return (
-    <html lang="en" data-theme={theme.defaultMode === 'system' ? undefined : theme.defaultMode}>
+    <html lang="en" data-theme={dataTheme}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_HEAD_SCRIPT }} />
+        <noscript>
+          <style>{'.theme-menu-button{display:none}'}</style>
+        </noscript>
         <Suspense fallback={null}>
           <ThemeLinks theme={theme} />
         </Suspense>
       </head>
       <body>
-        <ThemeProvider theme={theme}>
+        <ThemeProvider theme={theme} choice={choice}>
           <Providers
             user={session.state === 'signed-in' ? session.user : null}
             sessionState={session.state}

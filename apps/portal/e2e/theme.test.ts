@@ -150,7 +150,7 @@ test('013 AC 2: preview updates before save, then both colour schemes use the sa
   expect(await themeEtag(request)).toBe(before);
   const unchanged = await publicPage(browser);
   try {
-    await expect.poll(() => cssVar(unchanged.page.locator('html'), '--primary')).toBe('#1d4ed8');
+    await expect.poll(() => cssVar(unchanged.page.locator('html'), '--primary')).toBe('#4f46e5');
   } finally {
     await unchanged.context.close();
   }
@@ -164,7 +164,7 @@ test('013 AC 2: preview updates before save, then both colour schemes use the sa
     await expect(lightPage.getByRole('heading', { name: 'APIs', exact: true, level: 1 })).toBeVisible();
     await expect.poll(() => cssVar(lightPage.locator('html'), '--primary')).toBe('#123456');
     await expect.poll(() => cssVar(lightPage.locator('html'), '--portal-font-sans')).toContain('inter variable');
-    await expect(lightPage.locator('a.button', { hasText: 'Sign up' })).toHaveCSS('border-radius', '14px');
+    await expect(lightPage.locator('a.button', { hasText: 'Sign up' })).toHaveCSS('border-radius', '16px');
     expect(hosts.join(' ')).not.toMatch(/fonts\.(googleapis|gstatic)|use\.typekit|cdnfonts/);
   } finally {
     await light.close();
@@ -303,7 +303,7 @@ test('013 AC 5: reset restores the shipped theme and a second reset stays on tha
   expect((await again.json()).isDefault).toBe(true);
   const visitor = await publicPage(browser);
   try {
-    await expect.poll(() => cssVar(visitor.page.locator('html'), '--primary')).toBe('#1d4ed8');
+    await expect.poll(() => cssVar(visitor.page.locator('html'), '--primary')).toBe('#4f46e5');
     await expect(visitor.page.locator('img.brand-logo')).toHaveCount(0);
     await expect(visitor.page.locator('header a.brand')).toHaveText('Developer Portal');
   } finally {
@@ -534,7 +534,7 @@ test('013 AC 10: with no saved theme the portal serves the shipped default', asy
   expect(theme.headers()['cache-control']).toBe('no-store');
   expect(await theme.json()).toMatchObject({
     isDefault: true,
-    font: 'system',
+    font: 'inter',
     defaultMode: 'system',
     logoUrl: null,
     faviconUrl: null,
@@ -545,7 +545,7 @@ test('013 AC 10: with no saved theme the portal serves the shipped default', asy
   await expect(page.locator('a[href="/apis/sample"]')).toBeVisible();
   await expect(page.locator('header a.brand')).toHaveText('Developer Portal');
   await expect(page.locator('img.brand-logo')).toHaveCount(0);
-  await expect.poll(() => cssVar(page.locator('html'), '--primary')).toBe('#1d4ed8');
+  await expect.poll(() => cssVar(page.locator('html'), '--primary')).toBe('#4f46e5');
   await expect(page.locator('link[href*="/v1/theme.css"]')).toHaveCount(1);
   await expect(page.locator('link[href*="custom.css"]')).toHaveCount(0);
 });

@@ -7,6 +7,7 @@ import type { PublicNavigation } from '@portal/sdk';
 import { isDemo, QUICKSTART_URL } from '../lib/demo';
 import { DEFAULT_PUBLIC_NAVIGATION, portalViewer, visibleHeaderItems } from '../lib/portal-nav';
 import { HeaderSearch } from './header-search';
+import { ThemeMenu } from './theme-menu';
 import { usePortal } from './providers';
 import { usePreviewLogo, usePublicTheme } from './theme-provider';
 import { RoleBadge } from './staff-access';
@@ -55,12 +56,6 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal =
     } catch {
       toast.error("We couldn't sign you out. Try again.");
     }
-  }
-  function toggleTheme() {
-    const root = document.documentElement;
-    const dark = root.getAttribute('data-theme') === 'dark' ||
-      (!root.getAttribute('data-theme') && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-    root.setAttribute('data-theme', dark ? 'light' : 'dark');
   }
   function itemLink(item: PublicNavigation['header'][number], index: number, clip: boolean) {
     const current = currentFor(item, pathname);
@@ -111,6 +106,11 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal =
       return (
         <>
           {!mobile && !privatePortal && <HeaderSearch variant="inline" />}
+          {!mobile && (
+            <span className="theme-slot-desktop">
+              <ThemeMenu />
+            </span>
+          )}
           <a href={QUICKSTART_URL} className="button">
             Run the quickstart
           </a>
@@ -125,6 +125,11 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal =
             </a>
           )}
           {!mobile && <HeaderSearch variant="inline" />}
+          {!mobile && (
+            <span className="theme-slot-desktop">
+              <ThemeMenu />
+            </span>
+          )}
           {mobile ? (
             <div className="stack">
               <span className="muted">{user.email}</span>
@@ -154,10 +159,21 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal =
           )}
         </>
       );
-    if (sessionState === 'unknown') return null;
+    if (sessionState === 'unknown') {
+      return mobile ? null : (
+        <span className="theme-slot-desktop">
+          <ThemeMenu />
+        </span>
+      );
+    }
     return (
       <>
         {!mobile && !privatePortal && <HeaderSearch variant="inline" />}
+        {!mobile && (
+          <span className="theme-slot-desktop">
+            <ThemeMenu />
+          </span>
+        )}
         <a href="/sign-in">Sign in</a>
         <a href="/sign-up" className="button">
           Sign up
@@ -209,9 +225,9 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal =
             )}
             <nav className="desktop-nav admin-topbar" aria-label="Admin account">
               <HeaderSearch variant="inline" />
-              <Button variant="ghost" aria-label="Toggle theme" onClick={toggleTheme}>
-                ◐
-              </Button>
+              <span className="theme-slot-desktop">
+                <ThemeMenu />
+              </span>
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
                   <Button variant="ghost" aria-label={`Account menu for ${user.email}`}>
@@ -237,6 +253,9 @@ export function Header({ navigation = DEFAULT_PUBLIC_NAVIGATION, privatePortal =
           </nav>
         )}
         {(!privatePortal || user) && <HeaderSearch variant="icon" />}
+        <span className="theme-slot-mobile">
+          <ThemeMenu />
+        </span>
         {!staff && (
           <div className="mobile-nav">
             <Dialog.Root>
