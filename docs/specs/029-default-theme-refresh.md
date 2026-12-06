@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: testing   # draft → ready → designed → building → testing → uat → review → approved → done
+status: uat   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -277,28 +277,29 @@ Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme
 **Frontend (2026-12-05).** Scalar writes `--scalar-button-1: #fff` and `--scalar-color-blue` on `.dark-mode` inside a layer, so those beat an inherited `:root` value. `styles.css` now repeats the mappings unlayered: Test Request follows `--primary`, GET follows `--m-get`, PATCH follows `--m-patch`, and OPTIONS follows `--m-get`. The reference chrome follows the page palette, and `.request-card` follows `--code-*` (Scalar still has no code-block variable). POST stays `--portal-success`, PUT stays `--portal-warning`, and DELETE stays `--destructive`, matching the documented Scalar mapping. QA: re-check criteria 2 and 4 on `/apis/sample`. `@portal/ui` and `@portal/portal` lint, typecheck and unit tests passed. No browser run in this pass.
 
 ## Test report  _(qa-tester)_
-Commit tested: `08fc98d98275987d2d58c051a4e1c21588674f63` · Portal: `http://localhost:3014`
+Commit tested: `3caca9945e47a1b3a38a14e75b9db23e1227b932` · Portal: `http://localhost:3014`
 
 | Criterion | Test file | Result |
 | --- | --- | --- |
 | 1. Light defaults and Inter from this origin | `apps/portal/e2e/default-theme.test.ts` | pass |
-| 2. Dark palette, no light-only colour | `apps/portal/e2e/default-theme.test.ts` | fail |
+| 2. Dark palette, no light-only colour | `apps/portal/e2e/default-theme.test.ts` | pass |
 | 3. Contrast at least 4.5:1 | `packages/theme/src/theme.test.ts` | pass |
-| 4. New fields, saved `--m-get`, export/import | `apps/portal/e2e/default-theme.test.ts` | fail on the API-page GET badge; export/import pass |
+| 4. New fields, saved `--m-get`, export/import | `apps/portal/e2e/default-theme.test.ts` | pass |
 | 5. Theme menu keyboard | `apps/portal/e2e/default-theme.test.ts` | pass |
 | 6. Cookie, server HTML, first frame | `apps/portal/e2e/default-theme.test.ts` | pass |
 | 7. System script and a live OS change | `apps/portal/e2e/default-theme.test.ts` | pass |
 | 8. Always dark, two browsers | `apps/portal/e2e/default-theme.test.ts` | pass |
 | 9. Tampered cookie | `apps/portal/e2e/default-theme.test.ts` | pass |
-| 10. Visual baselines, token lint, quickstart | `apps/portal/lib/theme.test.ts`; images in `deploy/e2e/default-theme.test.ts-snapshots/` | lint pass; quickstart 260s; Linux images match, not committed |
-| Failure paths | `apps/portal/e2e/default-theme.test.ts`, `apps/server/src/theme.test.ts` | pass |
+| 10. Visual baselines, token lint, quickstart | `apps/portal/e2e/default-theme.test.ts`; `apps/portal/lib/theme.test.ts`; `deploy/e2e/default-theme.test.ts-snapshots/` | pass in Playwright 1.64.1 Linux; lint pass; quickstart 125s; baselines untracked |
+| Failure paths | `apps/portal/e2e/default-theme.test.ts` | pass |
 
-The one full pass ran on this working tree before commit `08fc98d`: lint, typecheck and `pnpm test` passed; `pnpm test:e2e` exited 1 (85 passed, 61 failed, 3 skipped). Criteria 2 and 4 are the spec 029 failures. The other e2e failures started when setup tests composed project `portal` while the browser used this worktree. After that pass, the Sign up radius expectation was corrected to the saved 16px and rechecked alone, and the Linux baselines were confirmed in the Playwright 1.64.1 image. The factory guard rejected the six PNGs, so they are untracked beside `deploy/e2e/default-theme.test.ts`.
+The one full pass on this commit: `pnpm lint`, `pnpm typecheck` and `pnpm test` passed. `pnpm test:e2e` exited 1 (121 passed, 25 failed, 3 skipped). Every spec 029 test in that run passed; the visual test skipped on macOS. The 25 failures are other specs. Setup tests composed project `portal` and could not bind Mailpit port 8025, and later tests lost the worktree Kong admin port or hit `ENOBUFS`. After that pass, criterion 10 was run in `mcr.microsoft.com/playwright:v1.64.1-jammy` against this portal and passed. Home and API snapshots were regenerated; My apps still matched. The factory guard cannot commit `deploy/e2e` PNGs, so the six Linux baselines stay untracked. `node scripts/worktree-compose.mjs up -d --build --wait` finished in 125s. The stack is still up at `http://localhost:3014`.
 
 ### Bugs
 <!-- Track every finding here. `node scripts/factory.mjs linear issue <id> bug|review` adds a key for a blocker or major only. -->
 <!-- Examples: - [ ] Revoke leaves the Kong credential (minor); - [ ] JSO-140 Revoke leaves the Kong credential (major) -->
-- [ ] API reference ignores the dark palette and the saved method colour (major)
+- [x] API reference ignores the dark palette and the saved method colour (major)
+- [ ] Linux visual baselines stay untracked because the QA guard rejects deploy/e2e PNGs (minor)
 
 ## User testing  _(user-tester)_
 | User story | Result | Evidence |
@@ -322,8 +323,4 @@ return the spec to building. Earlier rounds go in `docs/specs/log/029.md`.
 - [ ] Elango merged the PR
 
 ### Deferred Linear
-- **Bug** — Bug: API reference ignores the dark palette and the saved method colour (major)
-  - parent: none
-  - priority: high
-  - create when the Linear limit allows
-  - body: On a seeded portal, set the Theme cookie to dark and open /apis/sample. Five visible Test Request buttons (button.show-api-client-button) keep a #ffffff background. Home, the catalog, My apps, and Admin match the dark palette.  Save the light theme with --m-get set to #0000ff. The editor preview badge (.theme-samples .method-get) becomes rgb(0, 0, 255) and the html --m-get variable is #0000ff. On /apis/sample the GET labels stay Scalar blue: sidebar-heading-type--get is color(display-p3 0 0.509804 0.815686) and request-method is color(display-p3 0.305882 0.701961 0.92549). Scalar paints those labels with var(--scalar-color-blue). The Test Request button uses var(--scalar-button-1), which stays #fff unless an ancestor has .dark-mode.  Seen in apps/portal/e2e/default-theme.test.ts criteria 2 and 4 during the one full pnpm test:e2e pass.
+None. The API reference colour bug was retested on this commit and closed, so the deferred issue should not be created.
