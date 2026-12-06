@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Default theme refresh
-status: review   # draft → ready → designed → building → testing → uat → review → approved → done
+status: building   # draft → ready → designed → building → testing → uat → review → approved → done
 owner: product-manager
 created: 2026-12-03
 linear:            # the one feature issue, e.g. JSO-117 — filled by `node scripts/factory.mjs linear-init 029`
@@ -249,6 +249,7 @@ None.
 - [x] [qa] e2e: criterion 4 save `--m-get` `#0000ff` and see the GET badge colour; export/import round-trip with the new keys.
 - [x] [qa] Visual baselines for home, an API page and My apps in light and dark, committed beside the e2e tests; quickstart timing under five minutes.
 - [x] [frontend] Fix: API reference ignores the dark palette and the saved method colour
+- [ ] [qa] Fix: commit the six Linux visual baselines in `deploy/e2e/default-theme.test.ts-snapshots/` so CI's `pnpm test:e2e` has them (the qa guard must allow `*-snapshots/*.png` beside e2e tests, or Elango commits them)
 ## UX  _(ui-designer)_
 Design: [`docs/design/029-default-theme-refresh.md`](../design/029-default-theme-refresh.md); tokens updated in
 [`docs/design/tokens.md`](../design/tokens.md).
@@ -322,6 +323,13 @@ Earlier rounds go in `docs/specs/log/029.md`. The full report is `docs/uat/029/r
 ## Review  _(tech-lead)_
 `blocking` findings get a Fix task. `suggestion` findings do not, and they do not
 return the spec to building. Earlier rounds go in `docs/specs/log/029.md`.
+
+Reviewed `origin/main...9adf3e1`. The Test report names `3caca99`; the two later commits are docs only, so the suite was not re-run.
+Contract, data model (merge-under-defaults, no migration), cookie allow-list, fixed head script and the token lint rule match the Technical design and ADR 0022.
+
+- **blocking** — Criterion 10 says the baselines are committed beside the e2e tests, but the six Linux PNGs in `deploy/e2e/default-theme.test.ts-snapshots/` are untracked. `apps/portal/e2e/default-theme.test.ts:665` calls `toHaveScreenshot` on Linux, and CI runs `pnpm test:e2e` on Linux (`.github/workflows/ci.yml:59`), so with no baseline Playwright writes the actual image and fails the job. The open minor Bugs line understates it. Fix task added.
+- **suggestion** — `apps/portal/components/theme-menu.tsx:36-66` repeats the OS listener, cookie write and status announcement that `apps/portal/components/theme-provider.tsx:31-46` already owns, only for `global-error.tsx`. A small shared hook would keep the two paths from drifting.
+- **suggestion** — `scripts/factory-guard.mjs:60` and `scripts/factory.mjs:78` (backend may edit `packages/theme`) are factory tooling changes inside a feature PR. Fine to keep, but call them out in the PR description.
 
 ## Definition of Done
 - [ ] Every acceptance criterion has a passing automated test
