@@ -132,6 +132,21 @@ function declarations(block: string) {
   return found;
 }
 
+function mergeDecls(base: Map<string, string>, over: Map<string, string>) {
+  const merged = new Map(base);
+  for (const [key, value] of over) merged.set(key, value);
+  return merged;
+}
+
+function resolveDecl(map: Map<string, string>, name: string, seen = new Set<string>()): string | null {
+  const raw = map.get(name)?.trim().toLowerCase();
+  if (!raw || seen.has(name)) return null;
+  const nested = /^var\(\s*(--[a-z0-9-]+)\s*\)$/.exec(raw);
+  if (!nested?.[1]) return raw;
+  seen.add(name);
+  return resolveDecl(map, nested[1], seen);
+}
+
 function expectPalette(found: Map<string, string>, palette: ThemeColors, selector: string) {
   for (const [token, key] of Object.entries(CSS_TOKEN)) {
     const value = found.get(token)?.toLowerCase();
@@ -223,6 +238,53 @@ describe('defaults', () => {
       ['mPatch', 'mPatchBg'],
       ['mDelete', 'mDeleteBg'],
     ]);
+  });
+
+  it('keeps every styles.css text pair at 4.5:1 in light and both dark blocks', async () => {
+    const css = (await readFile(new URL('../../ui/src/styles.css', import.meta.url), 'utf8')).replaceAll("'", '"');
+    const light = declarations(blockAfter(css, ':root {') ?? '');
+    const forced = mergeDecls(light, declarations(blockAfter(css, ':root[data-theme="dark"]') ?? ''));
+    const system = mergeDecls(light, declarations(blockAfter(css, ':root:not([data-theme="light"])') ?? ''));
+    const pairs = [
+      ['--foreground', '--background'],
+      ['--card-foreground', '--card'],
+      ['--popover-foreground', '--popover'],
+      ['--muted-foreground', '--background'],
+      ['--muted-foreground', '--muted'],
+      ['--muted-foreground', '--card'],
+      ['--primary', '--background'],
+      ['--primary', '--card'],
+      ['--primary', '--accent'],
+      ['--primary-foreground', '--primary'],
+      ['--secondary-foreground', '--secondary'],
+      ['--accent-foreground', '--accent'],
+      ['--destructive', '--background'],
+      ['--destructive-foreground', '--destructive'],
+      ['--destructive', '--portal-destructive-subtle'],
+      ['--portal-success', '--background'],
+      ['--portal-success', '--portal-success-subtle'],
+      ['--portal-warning', '--background'],
+      ['--portal-warning', '--portal-warning-subtle'],
+      ['--code-fg', '--code-bg'],
+      ['--code-muted', '--code-bg'],
+      ['--proposal-fg', '--proposal'],
+      ['--m-get', '--m-get-bg'],
+      ['--m-post', '--m-post-bg'],
+      ['--m-patch', '--m-patch-bg'],
+      ['--m-delete', '--m-delete-bg'],
+    ] as const;
+    for (const [label, block] of [
+      ['light', light],
+      ['dark', forced],
+      ['system-dark', system],
+    ] as const)
+      for (const [text, surface] of pairs) {
+        const left = resolveDecl(block, text);
+        const right = resolveDecl(block, surface);
+        expect(left, `${label} ${text}`).toMatch(/^#[0-9a-f]{6}$/);
+        expect(right, `${label} ${surface}`).toMatch(/^#[0-9a-f]{6}$/);
+        expect(contrastRatio(left!, right!), `${label} ${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
   });
 });
 

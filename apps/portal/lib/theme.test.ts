@@ -137,4 +137,17 @@ describe('theme helpers', () => {
     expect(layout).toContain('resolveThemeChoice');
     expect(layout).toContain('data-theme={dataTheme}');
   });
+
+  it('points the component lint rule at portal components and package ui', () => {
+    const portal = readFileSync(join(process.cwd(), 'eslint.config.mjs'), 'utf8');
+    const ui = readFileSync(join(process.cwd(), '../../packages/ui/eslint.config.mjs'), 'utf8');
+    const rule = readFileSync(join(process.cwd(), '../../packages/ui/eslint-tokens.mjs'), 'utf8');
+    expect(portal).toContain("files: ['components/**/*.{ts,tsx}']");
+    expect(portal).toContain('tokenLiteralRestrictions');
+    expect(ui).toContain('tokenLiteralRestrictions');
+    expect(ui).toContain("'src/styles.css'");
+    expect(rule).toContain('Use a colour design token instead of a hex colour.');
+    expect(rule).toContain('Use the radius token instead of a px radius.');
+    expect(rule).toContain('Use a font token instead of a font-family literal.');
+  });
 });
